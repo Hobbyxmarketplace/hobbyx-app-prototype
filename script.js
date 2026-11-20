@@ -3425,7 +3425,7 @@ const GRADER_LOGO = {
   BGS: {
     src: 'assets/grader-bgs.png',
     size: {
-      height: 14,
+      height: 17,
       width: 'auto'
     }
   },
@@ -4031,40 +4031,15 @@ function ListScreen({
     const pct = Math.round(progressForOrder(o) * 100);
     const oReady = !o.itemsPending && (o.items.some(it => it.grade || it.img || it.slab) || graderOf(o) !== 'PSA' && !isOrderPreDetail(o));
     const preDetail = isOrderPreDetail(o);
-    if (graderOf(o) === 'BGS') {
-      const done = o.group === 'completed';
-      return /*#__PURE__*/React.createElement("button", {
-        key: o.id,
-        onClick: () => preDetail ? window.toast(tx('Details unavailable'), 'primary') : openOrder(o.id),
-        className: 'group flex w-full items-center gap-3 rounded-lg border border-border bg-[#F5F6F8] p-4 text-left transition-colors dark:bg-card ' + (highlightId === o.id ? 'notif-glow ' : '') + (preDetail ? 'border-dashed active:scale-[.995]' : 'hover:border-foreground/15 hover:bg-accent/40 active:scale-[.995]')
-      }, /*#__PURE__*/React.createElement("div", {
-        className: "min-w-0 flex-1"
-      }, /*#__PURE__*/React.createElement("div", {
-        className: "truncate text-[15px] font-semibold leading-tight text-foreground"
-      }, tx(o.service)), /*#__PURE__*/React.createElement("div", {
-        className: "mt-1 text-[13px] font-medium text-muted-foreground"
-      }, (o.shipment || tx(o.category)) + ' · ' + o.itemCount + ' ' + tx(o.itemCount === 1 ? 'item' : 'items')), /*#__PURE__*/React.createElement("div", {
-        className: "mt-2.5 flex"
-      }, /*#__PURE__*/React.createElement(Badge, {
-        intent: preDetail ? 'neutral' : statusIntentFor(o),
-        className: "shrink-0"
-      }, tx(statusLabelOf(o)))), !preDetail && !done && /*#__PURE__*/React.createElement("div", {
-        className: "mt-2.5"
-      }, /*#__PURE__*/React.createElement(Progress, {
-        value: pct
-      })), /*#__PURE__*/React.createElement("div", {
-        className: "mt-3 flex items-center justify-between gap-3 border-t border-border pt-2.5 text-[13px] font-medium text-muted-foreground"
-      }, preDetail ? /*#__PURE__*/React.createElement("span", null, tx('Details open once your order is processing.')) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", null, done ? tx('Completion date') : tx(o.listDateLabel || 'Estimated completion')), /*#__PURE__*/React.createElement("span", {
-        className: "font-semibold text-foreground"
-      }, done ? o.completedOn : o.listDate || o.est)))), /*#__PURE__*/React.createElement("span", {
-        className: 'h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 ' + (preDetail ? 'invisible' : '')
-      }, Icon.chevR));
-    }
     return /*#__PURE__*/React.createElement("button", {
       key: o.id,
       onClick: () => preDetail ? window.toast(tx('Details unavailable'), 'primary') : openOrder(o.id),
       className: 'group flex w-full items-center gap-4 rounded-lg border border-border bg-[#F5F6F8] p-3 text-left transition-colors dark:bg-card ' + (highlightId === o.id ? 'notif-glow ' : '') + (preDetail ? 'border-dashed active:scale-[.995]' : 'hover:border-foreground/15 hover:bg-accent/40 active:scale-[.995]')
-    }, graderOf(o) === 'BGS' ? null : o.group === 'completed' && graderOf(o) === 'PSA' || graderOf(o) === 'CGC' && gradesReadyFor(o) && isGraded(o.items[0]) || o.detailV2 && isGraded(o.items[0]) ? /*#__PURE__*/React.createElement(Slab, {
+    }, graderOf(o) === 'BGS' ? /*#__PURE__*/React.createElement(BgsThumb, {
+      it: o.items[0],
+      cls: "h-[84px] w-[60px]",
+      logoW: 38
+    }) : o.group === 'completed' && graderOf(o) === 'PSA' || graderOf(o) === 'CGC' && gradesReadyFor(o) && isGraded(o.items[0]) || o.detailV2 && isGraded(o.items[0]) ? /*#__PURE__*/React.createElement(Slab, {
       item: o.items[0],
       className: "h-[84px] w-[60px] shrink-0 shadow-sm",
       hideNotes: true
@@ -4215,15 +4190,15 @@ function ItemTextStrip({
   }, items.map(it => bgs ? /*#__PURE__*/React.createElement("button", {
     key: it.cert,
     onClick: onOpen,
-    className: "h-[92px] w-[66px] shrink-0 rounded-[8px] bg-gradient-to-br from-amber-200 to-amber-400 p-[2px] text-left shadow-sm transition-transform active:scale-95",
+    className: "h-[92px] w-[66px] shrink-0 rounded-[8px] border border-[#D6CAA9] bg-[#E2DAC6] text-left shadow-sm transition-transform active:scale-95",
     "aria-label": it.setName + ' ' + (it.player || '')
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex h-full w-full items-center justify-center overflow-hidden rounded-[6px] bg-[linear-gradient(140deg,#F4B41A_0%,#F2701D_32%,#D92B3A_58%,#8A2A8F_85%,#5A2386_100%)]"
+    className: "flex h-full w-full items-center justify-center overflow-hidden rounded-[6px] bg-[radial-gradient(ellipse_at_center,#FAF7F1_0%,#EFE8DA_48%,#E2DAC6_100%)]"
   }, /*#__PURE__*/React.createElement("img", {
-    src: "assets/hobbyx-logo-white.png",
+    src: "assets/bgs-logo-gold.png",
     alt: "",
     draggable: false,
-    className: "pointer-events-none w-[52px] max-w-none opacity-70"
+    className: "pointer-events-none w-[40px] max-w-none"
   }))) : /*#__PURE__*/React.createElement("button", {
     key: it.cert,
     onClick: onOpen,
@@ -4638,17 +4613,22 @@ function DetailScreen({
 // Card-shaped text thumbnail for BGS items list (same frame as the detail-preview tiles, no image)
 function BgsThumb({
   it,
-  ready
+  ready,
+  cls,
+  logoW
 }) {
   return /*#__PURE__*/React.createElement("div", {
-    className: "h-[74px] w-[53px] shrink-0 rounded-[7px] bg-gradient-to-br from-amber-200 to-amber-400 p-[2px] shadow-sm"
+    className: (cls || "h-[74px] w-[53px]") + " shrink-0 rounded-[7px] border border-[#D6CAA9] bg-[#E2DAC6] shadow-sm"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[5px] bg-[linear-gradient(140deg,#F4B41A_0%,#F2701D_32%,#D92B3A_58%,#8A2A8F_85%,#5A2386_100%)] py-1.5"
+    className: "relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[5px] bg-[radial-gradient(ellipse_at_center,#FAF7F1_0%,#EFE8DA_48%,#E2DAC6_100%)] py-1.5"
   }, /*#__PURE__*/React.createElement("img", {
-    src: "assets/hobbyx-logo-white.png",
+    src: "assets/bgs-logo-gold.png",
     alt: "",
     draggable: false,
-    className: "pointer-events-none absolute left-1/2 top-1/2 w-[44px] max-w-none -translate-x-1/2 -translate-y-1/2 opacity-[.30]"
+    style: {
+      width: logoW || 32
+    },
+    className: "pointer-events-none absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2"
   })));
 }
 function ItemsScreen({
@@ -4875,14 +4855,14 @@ function BgsItemDetail({
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex items-center justify-center rounded-xl border border-border bg-muted/40 p-7"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "mx-auto aspect-[0.62] w-[72%] rounded-[12px] bg-gradient-to-br from-amber-200 to-amber-400 p-[3px] shadow-md"
+    className: "mx-auto aspect-[0.62] w-[72%] rounded-[12px] border border-[#D6CAA9] bg-[#E2DAC6] shadow-md"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[9px] bg-[linear-gradient(140deg,#F4B41A_0%,#F2701D_32%,#D92B3A_58%,#8A2A8F_85%,#5A2386_100%)] py-5"
+    className: "relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[9px] bg-[radial-gradient(ellipse_at_center,#FAF7F1_0%,#EFE8DA_48%,#E2DAC6_100%)] py-5"
   }, /*#__PURE__*/React.createElement("img", {
-    src: "assets/hobbyx-logo-white.png",
+    src: "assets/bgs-logo-gold.png",
     alt: "",
     draggable: false,
-    className: "pointer-events-none absolute left-1/2 top-1/2 w-[84%] max-w-none -translate-x-1/2 -translate-y-1/2 opacity-[.30]"
+    className: "pointer-events-none absolute left-1/2 top-1/2 w-[56%] max-w-none -translate-x-1/2 -translate-y-1/2"
   })))), /*#__PURE__*/React.createElement("h1", {
     className: "mt-5 text-center text-[17px] font-bold leading-snug text-foreground"
   }, item.setName + ' ' + (item.player || '')), ready && item.bgs ? /*#__PURE__*/React.createElement(BgsGrades, {
