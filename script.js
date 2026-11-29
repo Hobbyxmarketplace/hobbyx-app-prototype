@@ -1360,7 +1360,7 @@ const ACCOUNT = {
     items: [['Appearance', 'sun'], ['Language', 'globe'], ['Notifications', 'bell'], ['Biometrics for Invoices', 'fingerprint']]
   }, {
     group: 'Support',
-    items: [['Help Centre', 'help'], ['Terms & Policies', 'doc'], ['Contact Us', 'mail'], ['Sign Out', 'signout']]
+    items: [['App Walkthrough', 'sparkles'], ['Help Centre', 'help'], ['Terms & Policies', 'doc'], ['Contact Us', 'mail'], ['Sign Out', 'signout']]
   }, {
     group: 'Remove Account',
     items: [['Delete Account', 'trash']]
@@ -1686,6 +1686,48 @@ const ZH = {
   // —— pipeline step descriptions ——
   'Your submission has arrived at the grading facility and been logged in.': '你的提交物品已送達評級中心並完成登記。',
   'Items are being unpacked, sorted and prepared for grading.': '物品正在拆封、分類並準備評級。',
+  'App Walkthrough': '使用導覽',
+  'Tips will show again as you use the app.': '使用 App 時將再次顯示提示。',
+  'Tip {n} of {t}': '提示 {n}／{t}',
+  'Skip tips': '略過提示',
+  'Next': '下一步',
+  'Got it': '知道了',
+  'Switch grading company': '切換評級公司',
+  'Tap PSA, BGS or CGC to see that company’s orders. Press and hold a capsule, then drag it to put your favourite first.': '點按 PSA、BGS 或 CGC 查看該公司的訂單。長按標籤並拖動，可將常用的排在最前。',
+  'In Progress and Completed': '處理中與已完成',
+  'Orders still being graded are under In Progress. Orders ready for pickup or already picked up move to Completed.': '評級中的訂單會顯示在「處理中」。可取貨或已取貨的訂單會移到「已完成」。',
+  'Search, sort and filter': '搜尋、排序及篩選',
+  'Search by service name, sort newest or oldest first, or show only orders at one status.': '按服務名稱搜尋、按最新或最舊排序，或只顯示某個狀態的訂單。',
+  'Open an order': '打開訂單',
+  'Tap an order to see its status timeline, invoices and cards.': '點按訂單查看其狀態進度、發票及卡片。',
+  'Orders not processed yet': '尚未處理的訂單',
+  'Faded orders are on their way or have just arrived. Their details open once processing starts. Tap one to see where it is.': '淡色的訂單正在運送中或剛送達，開始處理後才可查看詳情。點按可查看目前進度。',
+  'Updates about your orders show up here. A dot means there’s something new.': '訂單更新會顯示在這裡。圓點代表有新消息。',
+  'Your account': '你的帳戶',
+  'Appearance, language, Face/Touch ID for invoices, help and sign out.': '外觀、語言、發票 Face/Touch ID、協助及登出。',
+  'Invoices': '發票',
+  'See this order’s invoices. You’ll confirm with your password or Face/Touch ID first.': '查看此訂單的發票。需先以密碼或 Face/Touch ID 確認。',
+  'Estimated completion date': '預計完成日期',
+  'Tap ? to see how this date is worked out.': '點按「?」了解此日期如何計算。',
+  'Your cards': '你的卡片',
+  'Swipe the row of cards to browse, or tap View all to see every card with its grade.': '滑動卡片列瀏覽，或點按「查看全部」查看每張卡及其評級。',
+  'Grade Reveal': '評級揭曉',
+  'Open your grades one card at a time. On the pack, swipe across the light to tear it open.': '逐張揭曉你的評級。在卡包上沿著光芒滑動即可撕開。',
+  'Order status': '訂單狀態',
+  'Follow each step of grading here. The current step is highlighted.': '在此跟進每個評級步驟，目前的步驟會被標示。',
+  'See it up close': '近距離查看',
+  'Tap the card to view it full screen, then save or share it.': '點按卡片以全螢幕查看，並可儲存或分享。',
+  'Front, back or both': '正面、背面或兩面',
+  'Switch between the front, the back, or both sides side by side.': '在正面、背面或並排兩面之間切換。',
+  'Cert number': '證書編號',
+  'Tap the cert number to look this card up on the grading company’s website.': '點按證書編號，在評級公司網站查閱此卡。',
+  'Completed orders': '已完成訂單',
+  'Graded orders that are finished move here. The date shows when grading was completed. Tap an order to see its final grades and invoices.': '完成評級的訂單會移到這裡，日期顯示評級完成的時間。點按訂單查看最終評級及發票。',
+  'Ready for Pickup or Picked Up': '可取貨或已取貨',
+  'Use Status to show only orders waiting for you at the HobbyX Store, or ones you’ve already collected.': '使用「狀態」只顯示在 HobbyX 店舖等你取貨的訂單，或你已取回的訂單。',
+  'Ready for pickup': '可取貨',
+  'When you see this, your graded cards are waiting for you at the HobbyX Store in Mong Kok.': '看到此提示時，你的已評級卡片正在 HobbyX 旺角店等你取貨。',
+  'Find this guide anytime in Account → App Walkthrough': '可隨時在「帳戶 → 使用導覽」找到此指南',
   'Swipe across the light': '沿著光芒滑動',
   'Est. by': '預計完成',
   'Your order is ready for Grade Reveal.': '你的訂單已可進行評級揭曉。',
@@ -3589,6 +3631,373 @@ const pinSoon = arr => [...arr.filter(k => !GRADER_SOON[k]), ...arr.filter(k => 
 const GRADER_ORDER_KEY = 'hobbyx_grader_order';
 const GRADER_DEFAULT_ORDER = ['PSA', 'BGS', 'CGC', 'GEA'];
 /* Category row. Long-press (450ms) a category, then drag sideways to reorder; the order is remembered. */
+/* ---------- FIRST-RUN TIPS (coach marks) ----------
+   Each screen highlights the things a new user can't discover on their own, one at a time.
+   A tip is shown once (per device); Account → App Walkthrough shows them all again. */
+const TOUR_STEPS = {
+  list: [{
+    id: 'graders',
+    target: 'graders',
+    gesture: 'hold',
+    title: 'Switch grading company',
+    body: 'Tap PSA, BGS or CGC to see that company’s orders. Press and hold a capsule, then drag it to put your favourite first.'
+  }, {
+    id: 'tabs',
+    target: 'tabs',
+    title: 'In Progress and Completed',
+    body: 'Orders still being graded are under In Progress. Orders ready for pickup or already picked up move to Completed.'
+  }, {
+    id: 'filters',
+    target: 'filters',
+    title: 'Search, sort and filter',
+    body: 'Search by service name, sort newest or oldest first, or show only orders at one status.'
+  }, {
+    id: 'order',
+    target: 'order',
+    title: 'Open an order',
+    body: 'Tap an order to see its status timeline, invoices and cards.'
+  }, {
+    id: 'order-early',
+    target: 'order-early',
+    title: 'Orders not processed yet',
+    body: 'Faded orders are on their way or have just arrived. Their details open once processing starts. Tap one to see where it is.'
+  }, {
+    id: 'notifs',
+    target: 'notifs',
+    title: 'Notifications',
+    body: 'Updates about your orders show up here. A dot means there’s something new.'
+  }, {
+    id: 'account',
+    target: 'account',
+    title: 'Your account',
+    body: 'Appearance, language, Face/Touch ID for invoices, help and sign out.'
+  }],
+  detail: [{
+    id: 'pickup',
+    target: 'pickup',
+    title: 'Ready for pickup',
+    body: 'When you see this, your graded cards are waiting for you at the HobbyX Store in Mong Kok.'
+  }, {
+    id: 'invoices',
+    target: 'invoices',
+    title: 'Invoices',
+    body: 'See this order’s invoices. You’ll confirm with your password or Face/Touch ID first.'
+  }, {
+    id: 'esttip',
+    target: 'esttip',
+    title: 'Estimated completion date',
+    body: 'Tap ? to see how this date is worked out.'
+  }, {
+    id: 'items',
+    target: 'items',
+    target2: 'items-strip',
+    title: 'Your cards',
+    body: 'Swipe the row of cards to browse, or tap View all to see every card with its grade.'
+  }, {
+    id: 'reveal',
+    target: 'reveal',
+    title: 'Grade Reveal',
+    body: 'Open your grades one card at a time. On the pack, swipe across the light to tear it open.'
+  }, {
+    id: 'timeline',
+    target: 'timeline',
+    title: 'Order status',
+    body: 'Follow each step of grading here. The current step is highlighted.'
+  }],
+  completed: [{
+    id: 'completed-order',
+    target: 'order',
+    title: 'Completed orders',
+    body: 'Graded orders that are finished move here. The date shows when grading was completed. Tap an order to see its final grades and invoices.'
+  }, {
+    id: 'completed-status',
+    target: 'status',
+    title: 'Ready for Pickup or Picked Up',
+    body: 'Use Status to show only orders waiting for you at the HobbyX Store, or ones you\u2019ve already collected.'
+  }],
+  card: [{
+    id: 'card-zoom',
+    target: 'card-zoom',
+    title: 'See it up close',
+    body: 'Tap the card to view it full screen, then save or share it.'
+  }, {
+    id: 'card-sides',
+    target: 'card-sides',
+    title: 'Front, back or both',
+    body: 'Switch between the front, the back, or both sides side by side.'
+  }, {
+    id: 'cert',
+    target: 'cert',
+    title: 'Cert number',
+    body: 'Tap the cert number to look this card up on the grading company’s website.'
+  }]
+};
+function tipSeen(id) {
+  try {
+    return localStorage.getItem('hobbyx_tip_' + id) === '1';
+  } catch (e) {
+    return false;
+  }
+}
+function markTip(id) {
+  try {
+    localStorage.setItem('hobbyx_tip_' + id, '1');
+  } catch (e) {}
+}
+function resetAppTips() {
+  try {
+    Object.keys(localStorage).filter(k => k.indexOf('hobbyx_tip_') === 0).forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
+}
+let replayNoteArmed = false;
+function AppTour({
+  screen,
+  paused
+}) {
+  const hostRef = React.useRef(null);
+  const [steps, setSteps] = useStateG(null);
+  const [i, setI] = useStateG(0);
+  const [rect, setRect] = useStateG(null);
+  // "find this guide again" callout: appears with the first list tip, stays until the user closes it
+  const [noteOn, setNoteOn] = useStateG(false);
+  const [acct, setAcct] = useStateG(null);
+  const scope = () => hostRef.current && hostRef.current.parentElement;
+  const find = t => {
+    const h = scope();
+    return h ? h.querySelector('[data-tour="' + t + '"]') : null;
+  };
+  React.useEffect(() => {
+    setSteps(null);
+    setRect(null);
+    if (paused) return undefined;
+    const t = setTimeout(() => {
+      // a screen's walkthrough always runs in full (from tip 1) until it has been finished or skipped once;
+      // after that, only tips for things that weren't on screen before are shown
+      const avail = (TOUR_STEPS[screen] || []).filter(st => find(st.target));
+      const list = tipSeen('done-' + screen) ? avail.filter(st => !tipSeen(st.id)) : avail;
+      // a full run of the order-list walkthrough always brings the "find this guide" notice back after the first Next/Skip
+      if (screen === 'list' && !tipSeen('done-list') && list.length) {
+        try {
+          localStorage.removeItem('hobbyx_tip_replay-note');
+        } catch (e) {}
+        replayNoteArmed = false;
+      }
+      if (list.length) {
+        setI(0);
+        setSteps(list);
+      }
+      setNoteOn(screen === 'list' && replayNoteArmed && !tipSeen('replay-note') && !!find('account'));
+    }, 900);
+    return () => clearTimeout(t);
+  }, [screen, paused]);
+  const step = steps && steps[i];
+  React.useEffect(() => {
+    if (!step) return undefined;
+    const el = find(step.target);
+    if (!el) {
+      next();
+      return undefined;
+    }
+    const host = hostRef.current;
+    const hr0 = host.getBoundingClientRect(),
+      r0 = el.getBoundingClientRect();
+    if (r0.top < hr0.top + 70 || r0.bottom > hr0.bottom - 230) {
+      try {
+        el.scrollIntoView({
+          block: 'center'
+        });
+      } catch (e) {}
+    }
+    const t = setTimeout(() => {
+      const hr = host.getBoundingClientRect(),
+        sc = hr.width / host.offsetWidth || 1;
+      let r = el.getBoundingClientRect();
+      const el2 = step.target2 && find(step.target2);
+      if (el2) {
+        const b = el2.getBoundingClientRect();
+        const L = Math.min(r.left, b.left),
+          T = Math.min(r.top, b.top);
+        r = {
+          left: L,
+          top: T,
+          width: Math.max(r.right, b.right) - L,
+          height: Math.max(r.bottom, b.bottom) - T
+        };
+      }
+      setRect({
+        x: (r.left - hr.left) / sc,
+        y: (r.top - hr.top) / sc,
+        w: r.width / sc,
+        h: r.height / sc,
+        H: host.offsetHeight
+      });
+    }, 320);
+    return () => clearTimeout(t);
+  }, [step]);
+  React.useEffect(() => {
+    if (!noteOn) {
+      setAcct(null);
+      return undefined;
+    }
+    const measure = () => {
+      const host = hostRef.current,
+        el = find('account');
+      if (!host || !el) return;
+      const hr = host.getBoundingClientRect(),
+        sc = hr.width / host.offsetWidth || 1,
+        r = el.getBoundingClientRect();
+      setAcct({
+        x: (r.left - hr.left) / sc,
+        y: (r.top - hr.top) / sc,
+        w: r.width / sc,
+        h: r.height / sc,
+        W: host.offsetWidth
+      });
+    };
+    const t = setTimeout(measure, 350);
+    window.addEventListener('resize', measure);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('resize', measure);
+    };
+  }, [noteOn, i, steps, screen]);
+  const closeNote = () => {
+    markTip('replay-note');
+    setNoteOn(false);
+  };
+  const finish = () => {
+    (steps || []).forEach(st => markTip(st.id));
+    markTip('done-' + screen);
+    setSteps(null);
+    setRect(null);
+  };
+  // the "find this guide again" callout appears once the user moves on from the first tip (Next or Skip)
+  const armNote = () => {
+    if (screen !== 'list' || tipSeen('replay-note')) return;
+    replayNoteArmed = true;
+    if (find('account')) setNoteOn(true);
+  };
+  const skip = () => {
+    armNote();
+    finish();
+  };
+  const prev = () => {
+    if (i > 0) {
+      setRect(null);
+      setI(i - 1);
+    }
+  };
+  const next = () => {
+    if (!step) return;
+    armNote();
+    if (i + 1 < steps.length) {
+      setRect(null);
+      setI(i + 1);
+    } else finish();
+  };
+  const on = !!(step && rect);
+  const pad = 6;
+  let bubble = null;
+  if (on) {
+    const below = rect.y + rect.h + pad + 210 < rect.H;
+    const cx = Math.min(Math.max(rect.x + rect.w / 2, 34), 356);
+    bubble = /*#__PURE__*/React.createElement("div", {
+      className: "tour-bubble absolute left-4 right-4 rounded-2xl bg-card p-4 shadow-2xl ring-1 ring-black/5",
+      role: "dialog",
+      "aria-live": "polite",
+      style: below ? {
+        top: rect.y + rect.h + pad + 14
+      } : {
+        bottom: rect.H - rect.y + pad + 14
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "absolute h-3.5 w-3.5 rotate-45 bg-card",
+      style: below ? {
+        top: -7,
+        left: cx - 16 - 7
+      } : {
+        bottom: -7,
+        left: cx - 16 - 7
+      }
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "text-[11px] font-bold uppercase tracking-wider text-primary"
+    }, tx('Tip {n} of {t}').replace('{n}', i + 1).replace('{t}', steps.length)), /*#__PURE__*/React.createElement("div", {
+      className: "mt-1 text-[16px] font-extrabold leading-snug text-foreground"
+    }, tx(step.title)), /*#__PURE__*/React.createElement("p", {
+      className: "mt-1 text-[13.5px] font-medium leading-relaxed text-muted-foreground"
+    }, tx(step.body)), step.note && /*#__PURE__*/React.createElement("div", {
+      className: "mt-2.5 flex items-start gap-2 rounded-lg bg-primary/10 px-3 py-2 text-[13px] font-semibold leading-snug text-primary"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "mt-px h-4 w-4 shrink-0"
+    }, Icon.sparkles), /*#__PURE__*/React.createElement("span", null, tx(step.note))), /*#__PURE__*/React.createElement("div", {
+      className: "mt-3.5 flex items-center justify-between gap-3"
+    }, /*#__PURE__*/React.createElement("button", {
+      onClick: skip,
+      className: "text-[13px] font-semibold text-muted-foreground active:opacity-60"
+    }, tx('Skip tips')), /*#__PURE__*/React.createElement("div", {
+      className: "flex items-center gap-3"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "flex gap-1"
+    }, steps.map((_, k) => /*#__PURE__*/React.createElement("span", {
+      key: k,
+      className: 'h-1.5 rounded-full transition-all ' + (k === i ? 'w-4 bg-primary' : 'w-1.5 bg-muted-foreground/30')
+    }))), i > 0 && /*#__PURE__*/React.createElement("button", {
+      onClick: prev,
+      className: "rounded-full bg-secondary px-3.5 py-2 text-[13px] font-bold text-foreground active:scale-95"
+    }, tx('Back')), /*#__PURE__*/React.createElement("button", {
+      onClick: next,
+      className: "rounded-full bg-primary px-4 py-2 text-[13px] font-bold text-primary-foreground active:scale-95"
+    }, i + 1 < steps.length ? tx('Next') : tx('Got it')))));
+  }
+  return /*#__PURE__*/React.createElement("div", {
+    ref: hostRef,
+    className: 'absolute inset-0 z-[65] ' + (on ? '' : 'pointer-events-none'),
+    onClick: e => e.stopPropagation()
+  }, on && /*#__PURE__*/React.createElement("div", {
+    className: "tour-spot absolute rounded-xl",
+    style: {
+      left: rect.x - pad,
+      top: rect.y - pad,
+      width: rect.w + pad * 2,
+      height: rect.h + pad * 2
+    }
+  }), on && step.gesture === 'hold' && /*#__PURE__*/React.createElement("span", {
+    className: "tour-press absolute",
+    style: {
+      left: rect.x + 30,
+      top: rect.y + rect.h / 2
+    },
+    "aria-hidden": "true"
+  }), bubble, noteOn && acct && !(on && (step.target === 'account' || step.target === 'notifs')) && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
+    className: "tour-ring pointer-events-none absolute rounded-full",
+    style: {
+      left: acct.x - 4,
+      top: acct.y - 4,
+      width: acct.w + 8,
+      height: acct.h + 8
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "tour-note pointer-events-auto absolute flex items-center gap-2 rounded-xl bg-primary py-2 pl-3 pr-1 text-primary-foreground shadow-xl",
+    role: "note",
+    style: {
+      right: acct.W - acct.x + 14,
+      top: acct.y + acct.h / 2,
+      transform: 'translateY(-50%)',
+      maxWidth: 236
+    },
+    onClick: e => e.stopPropagation()
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[12px] font-bold leading-snug"
+  }, tx('Find this guide anytime in Account \u2192 App Walkthrough')), /*#__PURE__*/React.createElement("button", {
+    onClick: closeNote,
+    "aria-label": tx('Close'),
+    className: "-my-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 hover:bg-white/25 active:bg-white/35"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "h-5 w-5"
+  }, Icon.close)), /*#__PURE__*/React.createElement("span", {
+    className: "absolute -right-[5px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rotate-45 bg-primary"
+  }))));
+}
 function GraderFilter({
   value,
   onChange
@@ -3697,6 +4106,7 @@ function GraderFilter({
   };
   return /*#__PURE__*/React.createElement("div", {
     ref: rowRef,
+    "data-tour": "graders",
     role: "radiogroup",
     "aria-label": tx('Grading company'),
     onPointerMove: move,
@@ -4041,10 +4451,14 @@ function ListScreen({
     className: "flex items-center gap-2"
   }, /*#__PURE__*/React.createElement(IconBtn, {
     dot: unread > 0,
-    onClick: openNotifs
-  }, Icon.bell), /*#__PURE__*/React.createElement(Avatar, {
+    onClick: openNotifs,
+    "data-tour": "notifs"
+  }, Icon.bell), /*#__PURE__*/React.createElement("span", {
+    "data-tour": "account",
+    className: "inline-flex rounded-full"
+  }, /*#__PURE__*/React.createElement(Avatar, {
     onClick: openAccount
-  }))), folderTabs, /*#__PURE__*/React.createElement(s5 ? PanelWrap : React.Fragment, null, !empty && /*#__PURE__*/React.createElement("div", {
+  })))), folderTabs, /*#__PURE__*/React.createElement(s5 ? PanelWrap : React.Fragment, null, !empty && /*#__PURE__*/React.createElement("div", {
     ref: barRef,
     style: {
       maxHeight: hideBar ? 0 : 320,
@@ -4060,7 +4474,9 @@ function ListScreen({
   }, /*#__PURE__*/React.createElement(GraderFilter, {
     value: graderF,
     onChange: setGraderF
-  })), /*#__PURE__*/React.createElement(Tabs, {
+  })), /*#__PURE__*/React.createElement("div", {
+    "data-tour": "tabs"
+  }, /*#__PURE__*/React.createElement(Tabs, {
     value: tab,
     onChange: t => {
       setTab(t);
@@ -4074,8 +4490,9 @@ function ListScreen({
       ...t,
       count: ORDERS.filter(o => (t.key === 'completed' ? o.group === 'completed' : o.group === 'progress') && (graderF === 'all' || graderOf(o) === graderF)).length
     }))
-  }), (!gradingOnly || tab === 'completed') && /*#__PURE__*/React.createElement("div", {
-    className: "px-5 pb-3"
+  })), (!gradingOnly || tab === 'completed') && /*#__PURE__*/React.createElement("div", {
+    className: "px-5 pb-3",
+    "data-tour": "filters"
   }, /*#__PURE__*/React.createElement("div", {
     className: sample === 'S3' ? "flex items-center gap-2" : ""
   }, /*#__PURE__*/React.createElement("div", {
@@ -4136,7 +4553,8 @@ function ListScreen({
       setMenu(null);
     }
   })), /*#__PURE__*/React.createElement("div", {
-    className: "relative min-w-0 flex-1"
+    className: "relative min-w-0 flex-1",
+    "data-tour": "status"
   }, /*#__PURE__*/React.createElement(FilterBtn, {
     icon: Icon.sliders,
     full: true,
@@ -4171,6 +4589,7 @@ function ListScreen({
     const preDetail = isOrderPreDetail(o);
     return /*#__PURE__*/React.createElement("button", {
       key: o.id,
+      "data-tour": o === rows.find(x => !isOrderPreDetail(x)) ? 'order' : o === rows.find(x => isOrderPreDetail(x)) ? 'order-early' : undefined,
       onClick: () => preDetail ? window.toast(preDetailMsg(o), 'primary') : openOrder(o.id),
       className: 'group flex w-full items-center gap-4 rounded-lg border border-border bg-[#F5F6F8] p-3 text-left transition-colors dark:bg-card ' + (highlightId === o.id ? 'notif-glow ' : '') + (preDetail ? 'active:scale-[.995]' : 'hover:border-foreground/15 hover:bg-accent/40 active:scale-[.995]')
     }, graderOf(o) !== 'BGS' && (o.group === 'completed' && graderOf(o) === 'PSA' || graderOf(o) === 'CGC' && gradesReadyFor(o) && isGraded(o.items[0]) || o.detailV2 && isGraded(o.items[0])) ? /*#__PURE__*/React.createElement(Slab, {
@@ -4503,6 +4922,7 @@ function DetailScreen({
   }, tx(order.service)), /*#__PURE__*/React.createElement("div", {
     className: "mt-1.5 text-[15px] font-semibold text-primary"
   }, order.shipment || tx(order.category)), /*#__PURE__*/React.createElement("button", {
+    "data-tour": "invoices",
     onClick: openInvoiceGate,
     className: "mt-5 flex w-full items-center gap-3 rounded-xl border border-border bg-card px-4 py-2 text-left transition-colors hover:bg-accent/40 active:scale-[.99]"
   }, /*#__PURE__*/React.createElement("span", {
@@ -4541,6 +4961,7 @@ function DetailScreen({
     role: "button",
     tabIndex: 0,
     "aria-label": tx('About this date'),
+    "data-tour": "esttip",
     onClick: () => setTip(v => !v),
     className: "absolute right-1.5 top-1.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-muted active:bg-muted"
   }, /*#__PURE__*/React.createElement("span", {
@@ -4554,13 +4975,15 @@ function DetailScreen({
     role: "status",
     className: "-mx-px -mb-px rounded-lg border border-primary bg-orange-50 px-4 py-3 text-[14px] font-semibold leading-snug text-orange-700 dark:bg-[#2a1608] dark:text-primary"
   }, tx(order.delayNote))), completed && /*#__PURE__*/React.createElement("div", {
-    className: "mt-4 flex items-center gap-1.5"
+    className: "mt-4 flex items-center gap-1.5",
+    "data-tour": "pickup"
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-4 w-4 text-success"
   }, Icon.check), /*#__PURE__*/React.createElement("span", {
     className: "text-sm font-bold text-success"
   }, tx('Ready for Pickup at Mongkok Store'))), imagesReady && /*#__PURE__*/React.createElement("div", {
-    className: "mt-6 flex w-full items-center justify-between gap-3"
+    className: "mt-6 flex w-full items-center justify-between gap-3",
+    "data-tour": "items"
   }, /*#__PURE__*/React.createElement("span", {
     className: "whitespace-nowrap text-base font-bold text-foreground"
   }, order.itemCount, " ", tx(order.itemCount === 1 ? 'Item' : 'Items')), /*#__PURE__*/React.createElement("button", {
@@ -4569,7 +4992,8 @@ function DetailScreen({
   }, tx('View all'), " ", /*#__PURE__*/React.createElement("span", {
     className: "h-4 w-4"
   }, Icon.chevR))), /*#__PURE__*/React.createElement("div", {
-    className: imagesReady ? 'mt-3' : 'mt-6'
+    className: imagesReady ? 'mt-3' : 'mt-6',
+    "data-tour": "items-strip"
   }, textMode && imagesReady ? /*#__PURE__*/React.createElement(ItemTextStrip, {
     order: order,
     items: previewItems,
@@ -4618,13 +5042,15 @@ function DetailScreen({
   }))), revealEligible && imagesReady && /*#__PURE__*/React.createElement(Button, {
     variant: "dark",
     className: "mt-5 w-full",
+    "data-tour": "reveal",
     onClick: startReveal
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-5 w-5"
   }, Icon.sparkles), " ", revealed ? tx('Reveal again') : tx('Start Grade Reveal')), /*#__PURE__*/React.createElement("div", {
     className: "mt-7"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "mb-3 text-base font-bold text-foreground"
+    className: "mb-3 text-base font-bold text-foreground",
+    "data-tour": "timeline"
   }, tx('Status')), /*#__PURE__*/React.createElement(Stepper, {
     order: order
   }))), showAuthGate && /*#__PURE__*/React.createElement("div", {
@@ -4987,6 +5413,7 @@ function BgsItemDetail({
   }, /*#__PURE__*/React.createElement(AppBar, {
     onBack: close,
     title: item.certUrl ? /*#__PURE__*/React.createElement("button", {
+      "data-tour": "cert",
       onClick: () => window.open(item.certUrl, '_blank', 'noopener,noreferrer'),
       className: "inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[15px] font-bold text-primary underline decoration-primary/40 decoration-1 underline-offset-[3px] transition-colors active:bg-primary/20"
     }, '#' + item.cert, /*#__PURE__*/React.createElement("span", {
@@ -5059,6 +5486,7 @@ function CardDetailImg({
   }, /*#__PURE__*/React.createElement(AppBar, {
     onBack: close,
     title: item.cert ? /*#__PURE__*/React.createElement("button", {
+      "data-tour": "cert",
       onClick: () => {
         const a = document.createElement('a');
         a.href = item.certUrl || 'https://www.psacard.com/cert/' + item.cert + '/psa';
@@ -5084,7 +5512,8 @@ function CardDetailImg({
     type: "button",
     onClick: () => openViewer && openViewer(view),
     className: "relative flex items-center justify-center rounded-xl border border-border bg-muted/40 p-7 text-left transition-colors hover:bg-muted/60 active:scale-[.995]",
-    "aria-label": tx('View fullscreen')
+    "aria-label": tx('View fullscreen'),
+    "data-tour": "card-zoom"
   }, /*#__PURE__*/React.createElement("span", {
     className: "absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground"
   }, /*#__PURE__*/React.createElement("span", {
@@ -5110,6 +5539,7 @@ function CardDetailImg({
       } : {})
     }
   }, view === 0 ? /*#__PURE__*/React.createElement(Front, null) : /*#__PURE__*/React.createElement(Back, null))), /*#__PURE__*/React.createElement("div", {
+    "data-tour": "card-sides",
     className: "mt-4 flex justify-center gap-2.5"
   }, ['Front', 'Back', 'Both'].map((v, i) => /*#__PURE__*/React.createElement("button", {
     key: v,
@@ -5830,7 +6260,12 @@ function AccountScreen({
     const isHelp = label === 'Help Centre';
     const isPolicies = label === 'Terms & Policies';
     const isContact = label === 'Contact Us';
-    const onRow = label === 'Account Info' ? openAccountInfo : isHelp ? () => openExt('https://hobbyxmarketplace.com/faq/', tx('Help Centre')) : isContact ? () => openExt('https://hobbyxmarketplace.com/contact-us/', tx('Contact Us')) : isPolicies ? () => setShowPolicies(v => !v) : isDelete ? openDeleteConfirm : danger ? () => setConfirmSignOut(true) : undefined;
+    const isTour = label === 'App Walkthrough';
+    const onRow = isTour ? () => {
+      resetAppTips();
+      window.toast(tx('Tips will show again as you use the app.'), 'success');
+      goBack();
+    } : label === 'Account Info' ? openAccountInfo : isHelp ? () => openExt('https://hobbyxmarketplace.com/faq/', tx('Help Centre')) : isContact ? () => openExt('https://hobbyxmarketplace.com/contact-us/', tx('Contact Us')) : isPolicies ? () => setShowPolicies(v => !v) : isDelete ? openDeleteConfirm : danger ? () => setConfirmSignOut(true) : undefined;
     const rowInner = /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
       className: 'flex items-center gap-3 text-[15px] font-semibold ' + (isDelete ? 'text-red-600 dark:text-red-500' : danger ? 'text-primary' : 'text-foreground')
     }, /*#__PURE__*/React.createElement("span", {
@@ -8154,6 +8589,9 @@ function GradingApp({
     show: reveal,
     close: () => setReveal(false),
     onRevealed: () => setRevealedIds(ids => ids.includes(order.id) ? ids : [...ids, order.id])
+  }), /*#__PURE__*/React.createElement(AppTour, {
+    screen: card != null ? viewer ? 'viewer' : 'card' : top.name === 'list' && tab === 'completed' ? 'completed' : top.name,
+    paused: reveal || motionSheet || !!deletionPending
   }), /*#__PURE__*/React.createElement(MotionPermissionSheet, {
     visible: motionSheet,
     onAllow: () => {
@@ -8267,6 +8705,12 @@ function App() {
   const [phase, setPhase] = useRootState('auth'); // auth | app
   const [booting, setBooting] = useRootState(true); // full-screen splash overlay (covers status bar)
   const [simOffline, setSimOffline] = useRootState(false);
+  const [guideRun, setGuideRun] = useRootState(0); // bumps to restart the app at the order list with all tips reset
+  const showGuide = () => {
+    resetAppTips();
+    setPhase('app');
+    setGuideRun(n => n + 1);
+  };
   const realOnline = useOnline();
   const offline = simOffline || !realOnline;
   const [scale, setScale] = useRootState(1);
@@ -8342,7 +8786,11 @@ function App() {
     className: 'inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold shadow-md ring-1 ring-black/5 transition-colors ' + (offline ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-500')
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-4 w-4"
-  }, Icon.wifiOff), offline ? 'Offline' : 'Online')), /*#__PURE__*/React.createElement("div", {
+  }, Icon.wifiOff), offline ? 'Offline' : 'Online'), /*#__PURE__*/React.createElement("button", {
+    onClick: showGuide,
+    title: "Restart the app tour from the order list",
+    className: "inline-flex items-center gap-1.5 rounded-full bg-[#FF6400] px-3.5 py-2 text-sm font-bold text-white shadow-md ring-1 ring-black/5 transition-transform active:scale-95"
+  }, "Show Guide")), /*#__PURE__*/React.createElement("div", {
     style: {
       width: PW * scale,
       height: PH * scale,
@@ -8377,6 +8825,7 @@ function App() {
     showCredit: t.volkCredit,
     offline: offline
   }) : /*#__PURE__*/React.createElement(GradingApp, {
+    key: 'run' + guideRun,
     appearancePref: appearancePref,
     setAppearancePref: setAppearancePref,
     offline: offline,
