@@ -28,11 +28,11 @@ const PIPELINE = [{
 }, {
   key: 'ready',
   label: 'Grades Ready',
-  desc: 'Your grades are ready to be revealed.'
+  desc: 'Your order is ready for Grade Reveal.'
 }, {
   key: 'completing',
   label: 'Completing',
-  desc: 'Your order has been completed. You\u2019ll receive an email when cards are ready for pickup at HobbyX Store.'
+  desc: 'We\u2019re preparing your order. You\u2019ll receive an email and a push notification when your order is ready for pickup at HobbyX Store (MongKok).'
 }, {
   key: 'complete',
   label: 'Ready for Pickup',
@@ -167,59 +167,63 @@ const ORDERS = [
   },
   items: [{
     cert: '159790033',
-    name: '1999 Pokémon Game Charizard Holo Unlimited #4',
+    name: '2019 Pokémon S&M Hidden Fates Charizard GX Full Art #SV49',
     category: 'Pokémon',
-    img: PKM(4),
-    grade: 'PSA 7',
-    sub: 'NM 7',
+    img: 'assets/card-charizardgx.jpg',
+    slab: 'assets/slab-charizardgx-psa.jpg',
+    grade: 'PSA 10',
+    sub: 'GEM MT 10',
     val: '$700 – $950',
     lbl: {
-      set: '1999 POKEMON GAME',
-      nm: 'CHARIZARD-HOLO',
-      va: '',
-      no: '#4'
+      set: '2019 POKEMON S & M',
+      nm: 'F.A./CHARIZARD GX',
+      va: 'HIDDEN FATES',
+      no: '#SV49'
     }
   }, {
     cert: '159790034',
-    name: '1999 Pokémon Game Blastoise Holo #2',
+    name: '2023 Pokémon SV-P JP Detective Pikachu Pre-Order Promo #098',
     category: 'Pokémon',
-    img: PKM(2),
-    grade: 'PSA 8',
-    sub: 'NM-MT 8',
+    img: 'assets/card-detpikachu.jpg',
+    slab: 'assets/slab-detpikachu-psa.jpg',
+    grade: 'PSA 10',
+    sub: 'GEM MT 10',
     val: '$250 – $360',
     lbl: {
-      set: '1999 POKEMON GAME',
-      nm: 'BLASTOISE-HOLO',
-      va: '',
-      no: '#2'
+      set: '2023 POKEMON SV-P JP',
+      nm: 'DETECTIVE PIKACHU',
+      va: 'DET PIKACHU RTRNS PRE-ORDER',
+      no: '#098'
     }
   }, {
     cert: '159790035',
-    name: '1999 Pokémon Game Venusaur Holo #15',
+    name: '2025 Pokémon M2a JP Pikachu ex Special Art Rare #234',
     category: 'Pokémon',
-    img: PKM(15),
-    grade: 'PSA 9',
-    sub: 'MINT 9',
+    img: 'assets/card-pikachuex.jpg',
+    slab: 'assets/slab-pikachuex-psa.jpg',
+    grade: 'PSA 10',
+    sub: 'GEM MT 10',
     val: '$300 – $440',
     lbl: {
-      set: '1999 POKEMON GAME',
-      nm: 'VENUSAUR-HOLO',
-      va: '',
-      no: '#15'
+      set: '2025 POKEMON M2a JP',
+      nm: 'PIKACHU ex',
+      va: 'SPECIAL ART RARE',
+      no: '#234'
     }
   }, {
     cert: '159790036',
-    name: '1999 Pokémon Game Mewtwo Holo #10',
+    name: '2022 Pokémon JPN SWSH VSTAR Universe Mewtwo VSTAR Full Art #221',
     category: 'Pokémon',
-    img: PKM(10),
-    grade: 'PSA 8',
-    sub: 'NM-MT 8',
+    img: 'assets/card-mewtwo.jpg',
+    slab: 'assets/slab-mewtwo-psa.jpg',
+    grade: 'PSA 10',
+    sub: 'GEM MT 10',
     val: '$110 – $170',
     lbl: {
-      set: '1999 POKEMON GAME',
-      nm: 'MEWTWO-HOLO',
-      va: '',
-      no: '#10'
+      set: '2022 POKEMON JPN.SWSH',
+      nm: 'FA/MEWTWO VSTAR',
+      va: 'VSTAR UNIVERSE',
+      no: '#221'
     }
   }]
 }, {
@@ -243,39 +247,39 @@ const ORDERS = [
   },
   items: [{
     cert: '159788531',
-    name: '1999 Pokémon Game Charizard Holo #4',
+    name: '2026 Pokémon M3 JP Meowth ex Special Art Rare #114',
     category: 'Pokémon',
-    img: PKM(4)
+    img: 'assets/card-meowth.jpg'
   }, {
     cert: '159788532',
-    name: '1999 Pokémon Game Blastoise Holo #2',
+    name: '2023 Pokémon CSM2c CS Moltres & Zapdos & Articuno GX Ultra Rare #185',
     category: 'Pokémon',
-    img: PKM(2)
+    img: 'assets/card-legendbirds.jpg'
   }, {
     cert: '159788533',
-    name: '1999 Pokémon Game Venusaur Holo #15',
+    name: '2024 Pokémon CS5b CS Origin Forme Palkia V Super Rare #139',
     category: 'Pokémon',
-    img: PKM(15)
+    img: 'assets/card-palkia.jpg'
   }, {
     cert: '159788534',
-    name: '1999 Pokémon Game Mewtwo Holo #10',
+    name: '2024 Pokémon CS4.1 CS Pikachu VMAX #017',
     category: 'Pokémon',
-    img: PKM(10)
+    img: 'assets/card-pikachuvmax-cs.jpg'
   }, {
     cert: '159788535',
-    name: '1999 Pokémon Game Gyarados Holo #6',
+    name: '2024 Pokémon SV8a JP Umbreon ex Special Art Rare #217',
     category: 'Pokémon',
-    img: PKM(6)
+    img: 'assets/card-umbreonex.jpg'
   }, {
     cert: '159788536',
-    name: '1999 Pokémon Game Raichu Holo #14',
+    name: '2023 Pokémon CSM2a CS Lucario & Melmetal GX Ultra Rare #187',
     category: 'Pokémon',
-    img: PKM(14)
+    img: 'assets/card-lucario-melmetal.jpg'
   }, {
     cert: '159788537',
-    name: '1999 Pokémon Game Alakazam Holo #1',
+    name: '2014 Pokémon Japanese XY Wild Blaze 1st Ed. M Charizard EX #055',
     category: 'Pokémon',
-    img: PKM(1)
+    img: 'assets/card-mcharizard.jpg'
   }]
 },
 // Scenario 2 — "Partial pickup": invoices row, graded items, reveal, completing
@@ -284,7 +288,7 @@ const ORDERS = [
   name: 'Bulk Submission #7',
   category: 'Pokémon',
   service: 'Standard',
-  shipment: 'Aug 25 - Partial Pickup (2 of 4 invoices)',
+  shipment: 'Aug 25 · 1st Shipment',
   num: '26781450',
   itemCount: 4,
   estDate: '2026-07-02',
@@ -322,7 +326,7 @@ const ORDERS = [
     cert: '159792010',
     name: '1999 Pokémon Game Charizard-Holo #4',
     category: 'Pokémon',
-    img: PKM(4),
+    img: 'assets/card-from-charizard-psa8.jpg',
     slab: 'assets/slab-charizard-psa8.png',
     grade: 'PSA 8',
     sub: 'NM-MT 8',
@@ -400,19 +404,19 @@ const ORDERS = [
   },
   items: [{
     cert: '159793020',
-    name: '1999 Pokémon Game Ninetales Holo #12',
+    name: '2026 Pokémon M3 JP Mega Clefable ex Special Art Rare #112',
     category: 'Pokémon',
-    img: PKM(12)
+    img: 'assets/card-megaclefable.jpg'
   }, {
     cert: '159793021',
-    name: '1999 Pokémon Game Nidoking Holo #11',
+    name: '2025 Pokémon MEP EN Mega Charizard X ex Ultra-Premium Collection #023',
     category: 'Pokémon',
-    img: PKM(11)
+    img: 'assets/card-megacharizardx.jpg'
   }, {
     cert: '159793022',
-    name: '1999 Pokémon Game Zapdos Holo #16',
+    name: '2025 Pokémon SV10 JP Rocket’s Mewtwo ex Special Art Rare #125',
     category: 'Pokémon',
-    img: PKM(16)
+    img: 'assets/card-rocketmewtwo.jpg'
   }]
 }, {
   id: 'o5',
@@ -466,31 +470,33 @@ const ORDERS = [
   },
   items: [{
     cert: '159794040',
-    name: '1999 Pokémon Game Machamp Holo 1st Edition #8',
+    name: '2025 Pokémon M2a JP Mega Lucario ex Mega Attack Rare #228',
     category: 'Pokémon',
-    img: PKM(8),
-    grade: 'PSA 9',
-    sub: 'MINT 9',
+    img: 'assets/card-lucario.jpg',
+    slab: 'assets/slab-lucario-psa.jpg',
+    grade: 'PSA 10',
+    sub: 'GEM MT 10',
     val: '$150 – $230',
     lbl: {
-      set: '1999 POKEMON GAME',
-      nm: 'MACHAMP-HOLO',
-      va: '1ST EDITION',
-      no: '#8'
+      set: '2025 POKEMON M2a JP',
+      nm: 'MEGA LUCARIO ex',
+      va: 'MEGA ATTACK RARE',
+      no: '#228'
     }
   }, {
     cert: '159794041',
-    name: '1999 Pokémon Game Poliwrath Holo #13',
+    name: '2023 Pokémon SV4a JP Gardevoir ex Special Art Rare #348',
     category: 'Pokémon',
-    img: PKM(13),
-    grade: 'PSA 7',
-    sub: 'NM 7',
+    img: 'assets/card-gardevoir.jpg',
+    slab: 'assets/slab-gardevoir-psa.jpg',
+    grade: 'PSA 10',
+    sub: 'GEM MT 10',
     val: '$55 – $85',
     lbl: {
-      set: '1999 POKEMON GAME',
-      nm: 'POLIWRATH-HOLO',
-      va: '',
-      no: '#13'
+      set: '2023 POKEMON SV4a JP',
+      nm: 'GARDEVOIR ex',
+      va: 'SPECIAL ART RARE',
+      no: '#348'
     }
   }]
 },
@@ -582,7 +588,7 @@ const ORDERS = [
     cert: '46721747',
     name: '1999 Pokémon Game Charizard-Holo #4',
     category: 'Pokémon',
-    img: PKM(4),
+    img: 'assets/card-from-charizard-psa8.jpg',
     slab: 'assets/slab-charizard-psa8.png',
     grade: 'PSA 8',
     sub: 'NM-MT 8',
@@ -597,7 +603,7 @@ const ORDERS = [
     cert: '51482369',
     name: '2020 Pokémon SWSH Champion’s Path Charizard V #079',
     category: 'Pokémon',
-    img: PKM(2),
+    img: 'assets/card-from-charizardv-psa9.jpg',
     slab: 'assets/slab-charizardv-psa9.png',
     grade: 'PSA 9',
     sub: 'MINT 9',
@@ -612,7 +618,7 @@ const ORDERS = [
     cert: '59017663',
     name: '2020 Pokémon SWSH Vivid Voltage Pikachu VMAX #044',
     category: 'Pokémon',
-    img: PKM(15),
+    img: 'assets/card-from-pikachu-psa10.jpg',
     slab: 'assets/slab-pikachu-psa10.png',
     grade: 'PSA 10',
     sub: 'GEM MT 10',
@@ -896,6 +902,7 @@ const ORDERS = [
     processing: 'Apr 23, 2026',
     gradingAssembly: 'Apr 30, 2026',
     ready: 'May 12, 2026',
+    completing: 'May 16, 2026',
     pickupReady: 'May 20, 2026'
   },
   items: [bgsItem('700100020', '2022 Panini Select', 'Zion Williamson', {
@@ -1029,7 +1036,31 @@ const ORDERS = [
     assembly: 'May 29, 2026',
     ready: 'Jun 03, 2026'
   },
-  items: [cgcItem('800200071', '2020 Pokémon Vivid Voltage Pikachu VMAX #044'), cgcItem('800200072', '2020 Pokémon Champion’s Path Charizard V #079')]
+  items: [cgcItem('800200071', '2012 Pokémon Plasma Storm Charizard 136/135', {
+    img: 'assets/card-charizard-plasma.jpg',
+    slab: 'assets/slab-charizard-plasma-cgc.png',
+    grade: 'CGC 9',
+    sub: 'MINT 9',
+    pop: 'Pop 143',
+    lbl: {
+      set: '2012 POKEMON PLASMA STORM',
+      nm: 'CHARIZARD',
+      va: '',
+      no: '136/135'
+    }
+  }), cgcItem('800200072', '1999 Pokémon Base Set Cosmos Holo Test Print Gyarados 6/102', {
+    img: 'assets/card-gyarados-testprint.jpg',
+    slab: 'assets/slab-gyarados-testprint-cgc.png',
+    grade: 'CGC 10',
+    sub: 'GEM MINT 10',
+    pop: 'Pop 96',
+    lbl: {
+      set: '1999 POKEMON BASE SET TEST PRINT',
+      nm: 'GYARADOS',
+      va: 'COSMOS HOLO',
+      no: '6/102'
+    }
+  })]
 }, {
   id: 'g2',
   name: 'CGC Express Batch',
@@ -1057,38 +1088,42 @@ const ORDERS = [
     ready: 'May 30, 2026',
     completing: 'Jun 03, 2026'
   },
-  items: [cgcItem('800200010', '2024 Pokémon Paldea Evolved Charizard ex #054', {
-    img: PKM(4),
-    grade: 'CGC 9.5',
-    sub: 'MINT+ 9.5',
+  items: [cgcItem('800200010', '1999 Pokémon Base Set 1st Edition Charizard-Holo #4', {
+    img: 'assets/card-charizard-base.jpg',
+    slab: 'assets/slab-charizard-cgc10.png',
+    grade: 'CGC 10',
+    sub: 'PRISTINE 10',
     pop: 'Pop 124',
     lbl: {
-      set: '2024 POKEMON SV',
-      nm: 'CHARIZARD EX',
-      va: '',
-      no: '#054'
+      set: '1999 POKEMON BASE SET 1ST ED',
+      nm: 'CHARIZARD',
+      va: 'HOLO',
+      no: '#4'
     }
-  }), cgcItem('800200011', '2023 Pokémon 151 Mew ex #205', {
-    img: PKM(10),
+  }), cgcItem('800200011', '2000 Pokémon Japanese Awakening Legends Shining Gyarados Holo', {
+    back: 'assets/cgc-back-pokemon-silver.jpg',
+    img: 'assets/card-gyarados.jpg',
+    slab: 'assets/slab-gyarados-cgc10.png',
     grade: 'CGC 10',
     sub: 'GEM MINT 10',
     pop: 'Pop 58',
     lbl: {
-      set: '2023 POKEMON 151',
-      nm: 'MEW EX',
-      va: '',
-      no: '#205'
+      set: '2000 POKEMON JAPANESE AWAKENING LEGENDS',
+      nm: 'SHINING GYARADOS',
+      va: 'HOLO',
+      no: ''
     }
-  }), cgcItem('800200012', '2023 Pokémon Crown Zenith Pikachu #160', {
-    img: PKM(15),
-    grade: 'CGC 9',
-    sub: 'MINT 9',
-    pop: 'Pop 301',
+  }), cgcItem('800200012', '2003 Pokémon Skyridge Crystal Celebi Holo 145/144', {
+    img: 'assets/card-celebi.jpg',
+    slab: 'assets/slab-celebi-cgc10.png',
+    grade: 'CGC 10',
+    sub: 'PRISTINE 10',
+    pop: 'Pop 41',
     lbl: {
-      set: '2023 POKEMON CZ',
-      nm: 'PIKACHU',
-      va: '',
-      no: '#160'
+      set: '2003 POKEMON SKYRIDGE',
+      nm: 'CELEBI',
+      va: 'HOLO',
+      no: '145/144'
     }
   }),
   // Hobby Coin: no card-shaped cert → listed, but no grade and no reveal
@@ -1128,27 +1163,29 @@ const ORDERS = [
     complete: 'May 02, 2026',
     pickedUp: 'May 05, 2026'
   },
-  items: [cgcItem('800200020', '2021 Pokémon Evolving Skies Umbreon VMAX #095', {
-    img: PKM(8),
+  items: [cgcItem('800200020', '2005 Pokémon EX Deoxys Rayquaza Gold Star Holo 107/107', {
+    img: 'assets/card-rayquaza.jpg',
+    slab: 'assets/slab-rayquaza-cgc10.png',
     grade: 'CGC 10',
     sub: 'GEM MINT 10',
     pop: 'Pop 212',
     lbl: {
-      set: '2021 POKEMON SWSH',
-      nm: 'UMBREON VMAX',
-      va: '',
-      no: '#095'
+      set: '2005 POKEMON EX DEOXYS',
+      nm: 'RAYQUAZA',
+      va: 'HOLO',
+      no: '107/107'
     }
-  }), cgcItem('800200021', '2020 Pokémon Darkness Ablaze Charizard VMAX #020', {
-    img: PKM(6),
-    grade: 'CGC 9.5',
-    sub: 'MINT+ 9.5',
+  }), cgcItem('800200021', '2010 Pokémon Undaunted Umbreon Holo 86/90', {
+    img: 'assets/card-umbreon-undaunted.jpg',
+    slab: 'assets/slab-umbreon-undaunted-cgc.png',
+    grade: 'CGC 8.5',
+    sub: 'NM/MINT+ 8.5',
     pop: 'Pop 87',
     lbl: {
-      set: '2020 POKEMON SWSH',
-      nm: 'CHARIZARD VMAX',
-      va: '',
-      no: '#020'
+      set: '2010 POKEMON UNDAUNTED',
+      nm: 'UMBREON',
+      va: 'HOLO',
+      no: '86/90'
     }
   })]
 }];
@@ -1216,7 +1253,13 @@ function statusOptionsFor(grader, tab) {
   if (grader === 'PSA') return done ? mk(['Ready for Pickup', 'Picked Up']) : mk(['Order Arrived', 'Research & ID', 'Grading', 'Assembly', 'Grades Ready', 'Completing']);
   const fromPipe = pl => {
     const cut = pl.findIndex(x => x.key === 'complete' || x.key === 'pickupReady');
-    return done ? pl.slice(cut).map(x => x.label) : pl.slice(0, cut).map(x => x.label);
+    // Same set as PSA: it starts at Order Arrived (Shipping and the CGC transit legs are not offered, like PSA)
+    const early = {
+      shipping: 1,
+      cgcHK: 1,
+      cgcTransit: 1
+    };
+    return done ? pl.slice(cut).map(x => x.label) : pl.slice(0, cut).filter(x => !early[x.key]).map(x => x.label);
   };
   if (grader === 'BGS') return mk(fromPipe(BGS_PIPELINE));
   if (grader === 'CGC') return mk(fromPipe(CGC_PIPELINE));
@@ -1369,15 +1412,19 @@ const BGS_PIPELINE = [{
 }, {
   key: 'processing',
   label: 'In Processing',
-  desc: 'BGS is processing your submission.'
+  desc: 'Your submission is being researched so each item can be correctly identified on the BGS label.'
 }, {
   key: 'gradingAssembly',
   label: 'Grading & Assembly',
-  desc: 'Your cards are being graded and assembled.'
+  desc: 'Your submission is going through the authentication and grading process, and BGS labels are being printed and each eligible item sealed within a BGS holder.'
 }, {
   key: 'ready',
   label: 'Grades Ready',
   desc: 'Your BGS grades are ready.'
+}, {
+  key: 'completing',
+  label: 'Completing',
+  desc: 'We\u2019re preparing your order. You\u2019ll receive an email and a push notification when your order is ready for pickup at HobbyX Store (MongKok).'
 }, {
   key: 'pickupReady',
   label: 'Ready for Pickup',
@@ -1402,25 +1449,25 @@ const CGC_PIPELINE = [{
 }, {
   key: 'research',
   label: 'Research & ID',
-  desc: 'CGC is verifying and preparing your cards for grading.'
+  desc: 'Your submission is being researched so each item can be correctly identified on the CGC label.'
 }, {
   key: 'grading',
   label: 'Grading',
-  desc: 'Your cards are being graded by CGC.'
+  desc: 'Your submission is going through the authentication and grading process.'
 }, {
   key: 'assembly',
   label: 'Assembly',
-  desc: 'Your cards are being sealed in CGC holders.'
+  desc: 'CGC labels are being printed and each eligible item is being sonically sealed within a CGC holder.'
 },
 // C-5: this is CGC's own centre status — NOT HobbyX store pickup
 {
   key: 'ready',
   label: 'Grades Ready',
-  desc: 'CGC has finished grading. Your cards are being prepared to ship to HobbyX.'
+  desc: 'Your order is ready for Grade Reveal.'
 }, {
   key: 'completing',
   label: 'Completing',
-  desc: 'Your order has been completed. You\u2019ll receive an email when cards are ready for pickup at HobbyX Store.'
+  desc: 'We\u2019re preparing your order. You\u2019ll receive an email and a push notification when your order is ready for pickup at HobbyX Store (MongKok).'
 }, {
   key: 'complete',
   label: 'Ready for Pickup',
@@ -1458,7 +1505,7 @@ function gradesReadyFor(o) {
     steps = pipelineFor(o),
     i = stepIdxFor(o);
   if (i < 0) return false;
-  const gate = g === 'CGC' ? 'completing' : 'ready';
+  const gate = 'ready'; // PSA, BGS and CGC: grades (and the CGC reveal) from Grades Ready onward
   return i >= steps.findIndex(s => s.key === gate);
 }
 // same shared scheme as PSA: green from Grades Ready onward
@@ -1639,6 +1686,14 @@ const ZH = {
   // —— pipeline step descriptions ——
   'Your submission has arrived at the grading facility and been logged in.': '你的提交物品已送達評級中心並完成登記。',
   'Items are being unpacked, sorted and prepared for grading.': '物品正在拆封、分類並準備評級。',
+  'Swipe across the light': '沿著光芒滑動',
+  'Est. by': '預計完成',
+  'Your order is ready for Grade Reveal.': '你的訂單已可進行評級揭曉。',
+  'We\u2019re preparing your order. You\u2019ll receive an email and a push notification when your order is ready for pickup at HobbyX Store (MongKok).': '我們正在準備你的訂單。訂單可於 HobbyX 旺角店取貨時，你將收到電郵及推送通知。',
+  'Your submission is being researched so each item can be correctly identified on the BGS label.': '我們正在研究你的提交物品，以便在 BGS 標籤上正確識別每件物品。',
+  'Your submission is being researched so each item can be correctly identified on the CGC label.': '我們正在研究你的提交物品，以便在 CGC 標籤上正確識別每件物品。',
+  'Your submission is going through the authentication and grading process, and BGS labels are being printed and each eligible item sealed within a BGS holder.': '你的提交物品正在進行鑑定及評級，並正在列印 BGS 標籤及將合資格物品封裝於 BGS 保護殼內。',
+  'CGC labels are being printed and each eligible item is being sonically sealed within a CGC holder.': '正在列印 CGC 標籤，並將每件合資格物品以超聲波封裝於 CGC 保護殼內。',
   'Your submission is being researched so each item can be correctly identified on the PSA label.': '我們正在研究你的提交物品，以便在標籤上正確識別每件物品。',
   'Your submission is going through the authentication and grading process.': '你的提交物品正在進行鑑定及評級。',
   'PSA labels are being printed and each eligible item is being sonically sealed within a PSA holder.': 'PSA 標籤正在印製，每件符合資格的物品正被超聲波封入 PSA 保護殼。',
@@ -1647,6 +1702,10 @@ const ZH = {
   'Your order has been completed. You’ll receive an email when cards are ready for pickup at HobbyX Store.': '你的訂單已完成。當卡牌可於 HobbyX 門市取貨時，你將收到電子郵件通知。',
   'Your order is complete and on its way to you.': '你的訂單已完成，正在寄送途中。',
   'Login successful': '登入成功',
+  'Your submission is in transit and has not been processed yet.': '您的提交正在運送中，尚未處理。',
+  'Your submission has arrived at {g} but hasn\u2019t been processed yet.': '您的提交已送達 {g}，但尚未處理。',
+  'Your submission has been submitted to CGC HK and hasn\u2019t been processed yet.': '您的提交已送交 CGC 香港，但尚未處理。',
+  'Your submission is in transit to CGC USA and has not been processed yet.': '您的提交正運往 CGC 美國，尚未處理。',
   'Details unavailable': '詳情暫不可用',
   'Mark all read': '全部標為已讀',
   'Delete': '刪除',
@@ -2006,67 +2065,21 @@ const Icon = {
   })),
   sliders: /*#__PURE__*/React.createElement("svg", {
     viewBox: "0 0 24 24",
-    ...sx,
-    style: {
-      stroke: "rgb(25, 28, 36)"
-    }
-  }, /*#__PURE__*/React.createElement("line", {
-    x1: "4",
-    y1: "21",
-    x2: "4",
-    y2: "14"
-  }), /*#__PURE__*/React.createElement("line", {
-    x1: "4",
-    y1: "10",
-    x2: "4",
-    y2: "3"
-  }), /*#__PURE__*/React.createElement("line", {
-    x1: "12",
-    y1: "21",
-    x2: "12",
-    y2: "12"
-  }), /*#__PURE__*/React.createElement("line", {
-    x1: "12",
-    y1: "8",
-    x2: "12",
-    y2: "3"
-  }), /*#__PURE__*/React.createElement("line", {
-    x1: "20",
-    y1: "21",
-    x2: "20",
-    y2: "16"
-  }), /*#__PURE__*/React.createElement("line", {
-    x1: "20",
-    y1: "12",
-    x2: "20",
-    y2: "3"
-  }), /*#__PURE__*/React.createElement("line", {
-    x1: "1",
-    y1: "14",
-    x2: "7",
-    y2: "14"
-  }), /*#__PURE__*/React.createElement("line", {
-    x1: "9",
-    y1: "8",
-    x2: "15",
-    y2: "8"
-  }), /*#__PURE__*/React.createElement("line", {
-    x1: "17",
-    y1: "16",
-    x2: "23",
-    y2: "16"
+    ...sx
+  }, /*#__PURE__*/React.createElement("path", {
+    d: "M3 8h9M16 8h5M3 16h5M12 16h9"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M14 5.5v5M10 13.5v5"
   })),
   sort: /*#__PURE__*/React.createElement("svg", {
     viewBox: "0 0 24 24",
     ...sx
   }, /*#__PURE__*/React.createElement("path", {
-    d: "m3 16 4 4 4-4"
+    d: "M3 6h11M3 12h8M3 18h5"
   }), /*#__PURE__*/React.createElement("path", {
-    d: "M7 20V4"
+    d: "M18 5v14"
   }), /*#__PURE__*/React.createElement("path", {
-    d: "m21 8-4-4-4 4"
-  }), /*#__PURE__*/React.createElement("path", {
-    d: "M17 4v16"
+    d: "m15 16 3 3 3-3"
   })),
   chevR: /*#__PURE__*/React.createElement("svg", {
     viewBox: "0 0 24 24",
@@ -2078,10 +2091,7 @@ const Icon = {
     viewBox: "0 0 24 24",
     ...sx
   }, /*#__PURE__*/React.createElement("path", {
-    d: "m6 9 6 6 6-6",
-    style: {
-      stroke: "rgb(25, 28, 36)"
-    }
+    d: "m6 9 6 6 6-6"
   })),
   chevL: /*#__PURE__*/React.createElement("svg", {
     viewBox: "0 0 24 24",
@@ -2273,10 +2283,20 @@ const Icon = {
   share: /*#__PURE__*/React.createElement("svg", {
     viewBox: "0 0 24 24",
     ...sx
-  }, /*#__PURE__*/React.createElement("path", {
-    d: "M12 15V3m0 0-4 4m4-4 4 4"
+  }, /*#__PURE__*/React.createElement("circle", {
+    cx: "18",
+    cy: "5",
+    r: "3"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "6",
+    cy: "12",
+    r: "3"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "18",
+    cy: "19",
+    r: "3"
   }), /*#__PURE__*/React.createElement("path", {
-    d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
+    d: "m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"
   })),
   vault: /*#__PURE__*/React.createElement("svg", {
     viewBox: "0 0 24 24",
@@ -2363,6 +2383,32 @@ const Icon = {
     d: "M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M12 17h.01"
+  })),
+  receipt: /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 24 24",
+    ...sx
+  }, /*#__PURE__*/React.createElement("path", {
+    d: "M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5V19l-3-1.5-3 1.5-3-1.5-3 1.5-3-1.5-3 1.5z"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M7.5 10h9M7.5 13.5h9"
+  })),
+  volume: /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 24 24",
+    ...sx
+  }, /*#__PURE__*/React.createElement("path", {
+    d: "M11 5 6 9H3v6h3l5 4z"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M15.5 8.5a5 5 0 0 1 0 7"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M18.5 6a8.5 8.5 0 0 1 0 12"
+  })),
+  volumeOff: /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 24 24",
+    ...sx
+  }, /*#__PURE__*/React.createElement("path", {
+    d: "M11 5 6 9H3v6h3l5 4z"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "m16 9 5 6M21 9l-5 6"
   })),
   doc: /*#__PURE__*/React.createElement("svg", {
     viewBox: "0 0 24 24",
@@ -2707,8 +2753,26 @@ function CardImage({
   category,
   src,
   className = '',
-  radius = 0
+  radius = 0,
+  brand
 }) {
+  // CGC item with no image yet: the same muted tile + grey wave mark the order list uses for "no picture"
+  if (!src && brand === 'CGC') {
+    return /*#__PURE__*/React.createElement("div", {
+      className: 'relative flex items-center justify-center overflow-hidden rounded-[8px] bg-[#E9EBEE] dark:bg-[#23262F] ' + className,
+      "aria-hidden": "true"
+    }, /*#__PURE__*/React.createElement("img", {
+      src: "assets/order-empty-light.png",
+      alt: "",
+      draggable: false,
+      className: "pointer-events-none block w-[62%] max-w-none dark:hidden"
+    }), /*#__PURE__*/React.createElement("img", {
+      src: "assets/order-empty-dark.png",
+      alt: "",
+      draggable: false,
+      className: "pointer-events-none hidden w-[62%] max-w-none dark:block"
+    }));
+  }
   if (src) {
     return /*#__PURE__*/React.createElement("div", {
       className: 'relative overflow-hidden bg-muted ' + className,
@@ -2722,15 +2786,27 @@ function CardImage({
     }));
   }
   return /*#__PURE__*/React.createElement("div", {
-    className: 'relative overflow-hidden bg-muted ' + className
-  }, /*#__PURE__*/React.createElement("image-slot", {
+    className: 'relative flex items-center justify-center overflow-hidden rounded-[8px] bg-[#E9EBEE] dark:bg-[#23262F] ' + className
+  }, /*#__PURE__*/React.createElement("img", {
+    src: "assets/order-empty-light.png",
+    alt: "",
+    draggable: false,
+    className: "pointer-events-none absolute left-1/2 top-1/2 w-[62%] max-w-none -translate-x-1/2 -translate-y-1/2 dark:hidden"
+  }), /*#__PURE__*/React.createElement("img", {
+    src: "assets/order-empty-dark.png",
+    alt: "",
+    draggable: false,
+    className: "pointer-events-none absolute left-1/2 top-1/2 hidden w-[62%] max-w-none -translate-x-1/2 -translate-y-1/2 dark:block"
+  }), /*#__PURE__*/React.createElement("image-slot", {
     id: slotId(cert),
     shape: "rect",
     radius: 0,
-    src: "assets/card-no-image.png",
+    src: "assets/empty-transparent.png",
     placeholder: (category || 'Card') + ' image',
     style: {
       display: 'block',
+      position: 'absolute',
+      inset: 0,
       width: '100%',
       height: '100%'
     }
@@ -2853,7 +2929,7 @@ function Slab({
         ...(style || {})
       }
     }, /*#__PURE__*/React.createElement("img", {
-      src: "assets/slab-back.png",
+      src: item.back || (item.grader === 'CGC' ? 'assets/cgc-back-pokemon-gold.jpg' : 'assets/slab-back.png'),
       alt: "graded slab back",
       draggable: false,
       className: "block h-full w-full object-cover"
@@ -3065,11 +3141,24 @@ function Tabs({
 }
 
 /* Vertical stepper — neutral, one accent on the active step */
+const STEPPER_LIST_ONLY = {
+  shipping: 1,
+  cgcHK: 1,
+  cgcTransit: 1
+};
+const STEP_DATE_KEYS = {
+  arrived: 1,
+  completing: 1,
+  complete: 1,
+  pickupReady: 1,
+  pickedUp: 1
+};
 function Stepper({
   order
 }) {
-  // per-grader pipeline (PSA 8-step, BGS 6-step, CGC 11-step / ReHolder 10-step); optional lastStep cut-off for PSA
-  const steps = pipelineFor(order);
+  // per-grader pipeline (PSA 8-step, BGS 7-step, CGC 11-step / ReHolder 10-step); optional lastStep cut-off for PSA
+  // E-1 / C-2: Shipping and the CGC transit legs are list-only statuses, so they are not timeline steps (PSA's timeline starts at Order Arrived)
+  const steps = pipelineFor(order).filter(x => !STEPPER_LIST_ONLY[x.key]);
   const current = steps.findIndex(x => x.key === order.status);
   const isComplete = current === steps.length - 1;
   return /*#__PURE__*/React.createElement("div", {
@@ -3079,7 +3168,8 @@ function Stepper({
     const active = i === current && !isComplete;
     const future = i > current && !isComplete;
     const last = i === steps.length - 1;
-    const date = order.dates && order.dates[s.key];
+    // Same as the PSA app: dates only on Order Arrived, Completing, Ready for Pickup and Picked Up
+    const date = STEP_DATE_KEYS[s.key] && order.dates && order.dates[s.key];
     return /*#__PURE__*/React.createElement("div", {
       key: s.key,
       className: "grid grid-cols-[24px_1fr_auto] gap-x-3.5"
@@ -3406,6 +3496,53 @@ const GRADER_TAG_CLS = {
   CGC: 'bg-teal-500/10 text-teal-700 dark:text-teal-300',
   GEA: 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
 };
+/* Orders list: a row whose first card has no picture (no photo, no slab, no image dropped into its slot) shows this artwork instead of an empty placeholder */
+function OrderEmptyThumb() {
+  // muted tile + grey wave mark, same as the PSA app in light and dark mode
+  return /*#__PURE__*/React.createElement("div", {
+    className: "flex h-[84px] w-[60px] shrink-0 items-center justify-center rounded-[8px] bg-[#E9EBEE] dark:bg-[#23262F]",
+    "aria-hidden": "true"
+  }, /*#__PURE__*/React.createElement("img", {
+    src: "assets/order-empty-light.png",
+    alt: "",
+    draggable: false,
+    className: "block h-[38px] w-[38px] dark:hidden"
+  }), /*#__PURE__*/React.createElement("img", {
+    src: "assets/order-empty-dark.png",
+    alt: "",
+    draggable: false,
+    className: "hidden h-[38px] w-[38px] dark:block"
+  }));
+}
+// ids of <image-slot>s that hold a dropped-in image (sidecar file in the editor, inlined data in the static export)
+let _filledSlots = null;
+const _filledSubs = new Set();
+function useFilledSlots() {
+  const [, bump] = useStateG(0);
+  React.useEffect(() => {
+    const fn = () => bump(n => n + 1);
+    _filledSubs.add(fn);
+    if (_filledSlots === null) {
+      _filledSlots = {};
+      const done = j => {
+        _filledSlots = j || {};
+        _filledSubs.forEach(f => f());
+      };
+      if (window.__IMAGE_SLOTS__) done(window.__IMAGE_SLOTS__);else fetch('.image-slots.state.json').then(r => r.ok ? r.json() : null).then(done).catch(() => done(null));
+    }
+    return () => _filledSubs.delete(fn);
+  }, []);
+  return _filledSlots || {};
+}
+/* E-2: tapping an early-status row explains why there is no detail yet (same wording style as the PSA app) */
+function preDetailMsg(o) {
+  const g = graderOf(o);
+  if (o.status === 'shipping') return tx('Your submission is in transit and has not been processed yet.');
+  if (o.status === 'arrived') return tx('Your submission has arrived at {g} but hasn\u2019t been processed yet.').replace('{g}', g);
+  if (o.status === 'cgcHK') return tx('Your submission has been submitted to CGC HK and hasn\u2019t been processed yet.');
+  if (o.status === 'cgcTransit') return tx('Your submission is in transit to CGC USA and has not been processed yet.');
+  return tx('Details unavailable');
+}
 function GraderTag({
   g
 }) {
@@ -3678,6 +3815,7 @@ function ListScreen({
     _memo.status = v;
     _setStatusF(v);
   };
+  const filledSlots = useFilledSlots();
   const [graderF, _setGraderF] = useStateG(_memo.grader); // no "All" category: PSA is the default tab
   const setGraderF = v => {
     _memo.grader = v;
@@ -4033,23 +4171,20 @@ function ListScreen({
     const preDetail = isOrderPreDetail(o);
     return /*#__PURE__*/React.createElement("button", {
       key: o.id,
-      onClick: () => preDetail ? window.toast(tx('Details unavailable'), 'primary') : openOrder(o.id),
-      className: 'group flex w-full items-center gap-4 rounded-lg border border-border bg-[#F5F6F8] p-3 text-left transition-colors dark:bg-card ' + (highlightId === o.id ? 'notif-glow ' : '') + (preDetail ? 'border-dashed active:scale-[.995]' : 'hover:border-foreground/15 hover:bg-accent/40 active:scale-[.995]')
-    }, graderOf(o) === 'BGS' ? /*#__PURE__*/React.createElement(BgsThumb, {
-      it: o.items[0],
-      cls: "h-[84px] w-[60px]",
-      logoW: 38
-    }) : o.group === 'completed' && graderOf(o) === 'PSA' || graderOf(o) === 'CGC' && gradesReadyFor(o) && isGraded(o.items[0]) || o.detailV2 && isGraded(o.items[0]) ? /*#__PURE__*/React.createElement(Slab, {
+      onClick: () => preDetail ? window.toast(preDetailMsg(o), 'primary') : openOrder(o.id),
+      className: 'group flex w-full items-center gap-4 rounded-lg border border-border bg-[#F5F6F8] p-3 text-left transition-colors dark:bg-card ' + (highlightId === o.id ? 'notif-glow ' : '') + (preDetail ? 'active:scale-[.995]' : 'hover:border-foreground/15 hover:bg-accent/40 active:scale-[.995]')
+    }, graderOf(o) !== 'BGS' && (o.group === 'completed' && graderOf(o) === 'PSA' || graderOf(o) === 'CGC' && gradesReadyFor(o) && isGraded(o.items[0]) || o.detailV2 && isGraded(o.items[0])) ? /*#__PURE__*/React.createElement(Slab, {
       item: o.items[0],
       className: "h-[84px] w-[60px] shrink-0 shadow-sm",
       hideNotes: true
-    }) : /*#__PURE__*/React.createElement(CardImage, {
+    }) : graderOf(o) === 'BGS' || !o.items[0].img && !filledSlots[slotId(o.items[0].cert)] ? /*#__PURE__*/React.createElement(OrderEmptyThumb, null) : /*#__PURE__*/React.createElement(CardImage, {
+      brand: graderOf(o) === 'CGC' ? 'CGC' : undefined,
       cert: o.items[0].cert,
       category: o.category,
       src: o.items[0].img,
       className: "h-[84px] w-[60px] shrink-0 shadow-sm"
     }), /*#__PURE__*/React.createElement("div", {
-      className: "min-w-0 flex-1"
+      className: "min-w-0 flex-1" + (preDetail ? " opacity-50" : "")
     }, /*#__PURE__*/React.createElement("div", {
       className: "flex items-start justify-between gap-2.5"
     }, /*#__PURE__*/React.createElement("div", {
@@ -4070,9 +4205,7 @@ function ListScreen({
     }, /*#__PURE__*/React.createElement(Badge, {
       intent: "neutral",
       className: "shrink-0"
-    }, tx(statusLabelOf(o)))), /*#__PURE__*/React.createElement("div", {
-      className: "mt-2 text-[12px] font-medium leading-snug text-muted-foreground"
-    }, tx('Details open once your order is processing.'))), !preDetail && o.group !== 'completed' && /*#__PURE__*/React.createElement("div", {
+    }, tx(statusLabelOf(o))))), !preDetail && o.group !== 'completed' && /*#__PURE__*/React.createElement("div", {
       className: "mt-2.5"
     }, /*#__PURE__*/React.createElement("div", {
       className: "flex"
@@ -4207,6 +4340,7 @@ function ItemTextStrip({
     cert: it.cert,
     category: it.category,
     src: it.img,
+    brand: "CGC",
     className: "h-[92px] w-[66px] shadow-sm"
   }))), moreCount > 0 && /*#__PURE__*/React.createElement("button", {
     onClick: onOpen,
@@ -4376,9 +4510,9 @@ function DetailScreen({
     "aria-hidden": "true"
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-4 w-4"
-  }, Icon.doc)), /*#__PURE__*/React.createElement("span", {
+  }, Icon.receipt)), /*#__PURE__*/React.createElement("span", {
     className: "flex-1 text-[15px] font-semibold text-foreground"
-  }, tx('Invoices')), /*#__PURE__*/React.createElement("span", {
+  }, tx(invoiceList.length === 1 ? 'Invoice' : 'Invoices')), /*#__PURE__*/React.createElement("span", {
     className: "flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground",
     "aria-label": invoiceList.length + ' ' + tx('Invoices')
   }, invoiceList.length), /*#__PURE__*/React.createElement("span", {
@@ -4466,6 +4600,7 @@ function DetailScreen({
         filter: 'blur(2.5px)'
       } : null
     }) : /*#__PURE__*/React.createElement(CardImage, {
+      brand: graderOf(order) === 'CGC' ? 'CGC' : undefined,
       cert: it.cert,
       category: it.category,
       src: it.img,
@@ -4557,32 +4692,37 @@ function DetailScreen({
   }, bioPhase === 'success' ? Icon.check : bioPhase === 'failed' ? Icon.close : Icon.faceScan)), /*#__PURE__*/React.createElement("p", {
     className: "mt-4 text-sm font-semibold text-white"
   }, bioPhase === 'scanning' ? tx('Scanning your face\u2026') : bioPhase === 'success' ? tx('Face recognized') : tx('Face not recognized')))), showInvoice && /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 z-40 flex items-end justify-center bg-black/50 p-4",
+    className: "absolute inset-0 z-40 flex items-end bg-black/60",
     onClick: function () {
       setShowInvoice(false);
     }
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-[400px] rounded-2xl bg-card p-5 shadow-xl",
+    className: "w-full rounded-t-[28px] bg-card px-4 pb-10 pt-2.5 shadow-xl",
     onClick: function (e) {
       e.stopPropagation();
     }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "mx-auto h-[5px] w-10 rounded-full bg-muted-foreground/40",
+    "aria-hidden": "true"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "px-4 pt-5"
   }, /*#__PURE__*/React.createElement("h2", {
-    className: "text-lg font-extrabold leading-tight text-foreground"
+    className: "text-[19px] font-extrabold leading-tight text-foreground"
+  }, tx(invoiceList.length === 1 ? 'Invoice' : 'Invoices')), /*#__PURE__*/React.createElement("div", {
+    className: "mt-3 text-[17px] font-bold leading-tight text-foreground"
   }, tx(order.service)), /*#__PURE__*/React.createElement("div", {
-    className: "mt-0.5 text-sm font-semibold text-primary"
-  }, order.shipment || tx(order.category)), /*#__PURE__*/React.createElement("div", {
-    className: "mt-1 text-[13px] font-semibold text-muted-foreground"
-  }, tx('Invoices')), /*#__PURE__*/React.createElement("div", {
-    className: "mt-4 divide-y divide-border"
-  }, invoiceList.map(function (iv) {
+    className: "mt-2 text-[15px] font-semibold text-primary"
+  }, order.shipment || tx(order.category))), /*#__PURE__*/React.createElement("div", {
+    className: "mt-5 rounded-xl border border-border px-4"
+  }, invoiceList.map(function (iv, ix) {
     return /*#__PURE__*/React.createElement("div", {
       key: iv.inv,
-      className: "flex items-center justify-between gap-3 py-3"
+      className: 'flex items-center justify-between gap-3 py-3.5' + (ix ? ' border-t border-border' : '')
     }, /*#__PURE__*/React.createElement("span", {
-      className: "text-[15px] font-semibold text-foreground"
+      className: "text-[15px] font-bold text-foreground"
     }, iv.inv), /*#__PURE__*/React.createElement("span", {
-      className: "whitespace-nowrap text-sm font-medium text-muted-foreground"
-    }, iv.cards, " ", tx(iv.cards === 1 ? 'card' : 'cards')));
+      className: "whitespace-nowrap text-[15px] font-medium text-muted-foreground"
+    }, iv.cards, " ", tx(iv.cards === 1 ? 'item' : 'items')));
   })))), confirmSkip && /*#__PURE__*/React.createElement("div", {
     className: "absolute inset-0 z-40 flex items-end justify-center bg-black/50 p-4",
     onClick: () => setConfirmSkip(false)
@@ -4658,6 +4798,7 @@ function ItemsScreen({
     item: it,
     className: "h-[74px] w-[53px] shrink-0 shadow-sm"
   }) : /*#__PURE__*/React.createElement(CardImage, {
+    brand: graderOf(order) === 'CGC' ? 'CGC' : undefined,
     cert: it.cert,
     category: it.category,
     src: it.img,
@@ -4751,6 +4892,7 @@ function CardFullscreenViewer({
     className: "h-full w-full",
     radius: 0
   }) : /*#__PURE__*/React.createElement(CardImage, {
+    brand: graderOf(order) === 'CGC' ? 'CGC' : undefined,
     cert: item.cert,
     category: item.category,
     src: item.img,
@@ -4769,7 +4911,7 @@ function CardFullscreenViewer({
   }) : /*#__PURE__*/React.createElement(CardBack, {
     category: item.category
   }))) : /*#__PURE__*/React.createElement("div", {
-    className: "mx-auto w-[72%]",
+    className: "mx-auto w-[90%]",
     style: graded ? {
       aspectRatio: '0.62'
     } : null
@@ -4781,6 +4923,7 @@ function CardFullscreenViewer({
     className: "h-full w-full",
     radius: 0
   }) : /*#__PURE__*/React.createElement(CardImage, {
+    brand: graderOf(order) === 'CGC' ? 'CGC' : undefined,
     cert: item.cert,
     category: item.category,
     src: item.img,
@@ -4798,34 +4941,35 @@ function CardFullscreenViewer({
   return /*#__PURE__*/React.createElement("div", {
     className: "absolute inset-0 z-40 flex flex-col bg-background"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center px-4 pt-3"
-  }, /*#__PURE__*/React.createElement(IconBtn, {
+    className: "flex items-center justify-end px-4 pt-3"
+  }, /*#__PURE__*/React.createElement("button", {
     onClick: close,
-    "aria-label": tx('Close')
-  }, Icon.close), /*#__PURE__*/React.createElement("div", {
-    className: "min-w-0 flex-1 truncate px-2 text-center text-[15px] font-bold text-foreground"
-  }, tx(item.name))), /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-1 items-center justify-center px-5 py-4"
+    "aria-label": tx('Close'),
+    className: "flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-foreground transition-colors active:bg-accent"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "h-5 w-5"
+  }, Icon.close))), /*#__PURE__*/React.createElement("div", {
+    className: "flex min-h-0 flex-1 items-center justify-center px-2 py-2"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full rounded-xl border border-border bg-muted/40 p-7"
+    className: "w-full"
   }, /*#__PURE__*/React.createElement(Stage, null))), /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-center gap-2.5 px-5 pb-3"
+    className: "flex justify-center gap-2.5 px-5 pb-2 pt-2"
   }, ['Front', 'Back', 'Both'].map((v, i) => /*#__PURE__*/React.createElement("button", {
     key: v,
     onClick: () => setView(i),
-    className: 'rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ' + (i === view ? 'bg-foreground text-background' : 'bg-secondary text-secondary-foreground')
+    className: 'rounded-xl px-5 py-2 text-[14px] font-semibold transition-colors ' + (i === view ? 'bg-foreground text-background' : 'bg-secondary text-secondary-foreground')
   }, tx(v)))), /*#__PURE__*/React.createElement("div", {
-    className: "grid grid-cols-2 gap-3 border-t border-border px-5 py-4"
+    className: "grid grid-cols-2 gap-3 px-5 pb-6 pt-2"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: () => runAction('save'),
     disabled: !!busy,
-    className: "flex flex-col items-center gap-1.5 rounded-lg py-2 text-[13px] font-semibold text-foreground disabled:opacity-50"
+    className: "flex flex-col items-center gap-1.5 rounded-lg py-2 text-[15px] font-medium text-foreground disabled:opacity-50"
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-6 w-6"
   }, Icon.download), tx('Save')), /*#__PURE__*/React.createElement("button", {
     onClick: () => runAction('share'),
     disabled: !!busy,
-    className: "flex flex-col items-center gap-1.5 rounded-lg py-2 text-[13px] font-semibold text-foreground disabled:opacity-50"
+    className: "flex flex-col items-center gap-1.5 rounded-lg py-2 text-[15px] font-medium text-foreground disabled:opacity-50"
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-6 w-6"
   }, Icon.share), tx('Share'))));
@@ -4892,6 +5036,7 @@ function CardDetailImg({
     className: "h-full w-full shadow-md",
     radius: 0
   }) : /*#__PURE__*/React.createElement(CardImage, {
+    brand: graderOf(order) === 'CGC' ? 'CGC' : undefined,
     cert: item.cert,
     category: item.category,
     src: item.img,
@@ -5022,6 +5167,14 @@ function GradeReveal({
   close,
   onRevealed
 }) {
+  const [muted, setMuted] = useStateG(() => {
+    try {
+      return localStorage.getItem('hobbyx_reveal_muted') === '1';
+    } catch (e) {
+      return false;
+    }
+  });
+  const swipeRef = React.useRef(null);
   const rvGrader = graderOf(order);
   const graded = order.items.filter(it => isGraded(it) && (rvGrader !== 'CGC' || it.img));
   const [idx, setIdx] = useStateG(0);
@@ -5087,7 +5240,7 @@ function GradeReveal({
     openedRef.current = false;
     setPhase('rise');
     after(1100, () => setPhase('ready'));
-    after(2900, () => runOpen()); // auto-open if the user doesn't tap
+    // no auto-open: the packet only opens when the user swipes across its top
   };
   React.useEffect(() => {
     if (!show) return undefined;
@@ -5216,8 +5369,29 @@ function GradeReveal({
     setIdx(0);
     close();
   };
-  const onStageTap = () => {
-    if (phase === 'ready') runOpen();
+  const onStageTap = () => {};
+  // swipe across the top of the packet (left↔right) to tear it open
+  const onSwipeDown = e => {
+    if (phase !== 'ready' && phase !== 'rise') return;
+    e.stopPropagation();
+    swipeRef.current = {
+      x: e.clientX,
+      y: e.clientY
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch (er) {}
+  };
+  const onSwipeMove = e => {
+    const st = swipeRef.current;
+    if (!st) return;
+    if (Math.abs(e.clientX - st.x) > 70 && Math.abs(e.clientX - st.x) > Math.abs(e.clientY - st.y)) {
+      swipeRef.current = null;
+      runOpen();
+    }
+  };
+  const onSwipeUp = () => {
+    swipeRef.current = null;
   };
   const HX_LOGO = typeof window !== 'undefined' && window.__resources && window.__resources.hobbyxLogo || 'assets/hobbyx-logo.png';
   return /*#__PURE__*/React.createElement("div", {
@@ -5244,10 +5418,24 @@ function GradeReveal({
     className: "gr-seg-fill"
   })))), /*#__PURE__*/React.createElement("div", {
     className: "gr-top-actions"
-  }, /*#__PURE__*/React.createElement(IconBtn, {
-    className: "!text-white hover:!bg-white/10",
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "gr-round",
+    "aria-label": tx(muted ? 'Unmute' : 'Mute'),
+    "aria-pressed": muted,
+    onClick: e => {
+      e.stopPropagation();
+      setMuted(m => {
+        try {
+          localStorage.setItem('hobbyx_reveal_muted', m ? '0' : '1');
+        } catch (er) {}
+        return !m;
+      });
+    }
+  }, /*#__PURE__*/React.createElement("span", null, muted ? Icon.volumeOff : Icon.volume)), /*#__PURE__*/React.createElement("button", {
+    className: "gr-round",
+    "aria-label": tx('Close'),
     onClick: doClose
-  }, Icon.close))), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("span", null, Icon.close)))), /*#__PURE__*/React.createElement("div", {
     className: "gr-stage",
     onClick: onStageTap
   }, /*#__PURE__*/React.createElement("div", {
@@ -5312,12 +5500,21 @@ function GradeReveal({
     className: "gr-blade-edge"
   })), /*#__PURE__*/React.createElement("div", {
     className: "gr-glint"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "gr-star"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "gr-swipe",
+    onPointerDown: onSwipeDown,
+    onPointerMove: onSwipeMove,
+    onPointerUp: onSwipeUp,
+    onPointerCancel: onSwipeUp,
+    "aria-label": tx('Swipe across the light')
   })), /*#__PURE__*/React.createElement("div", {
     className: "gr-sparks",
     ref: sparkRef
   }))), /*#__PURE__*/React.createElement("div", {
     className: "gr-hint"
-  }, tx('Swipe to tear')), /*#__PURE__*/React.createElement("div", {
+  }, tx('Swipe across the light')), /*#__PURE__*/React.createElement("div", {
     className: "gr-info"
   }, item.auto ? /*#__PURE__*/React.createElement("div", {
     className: "gr-grades"
@@ -6316,7 +6513,11 @@ function Brand({
   }, /*#__PURE__*/React.createElement("img", {
     src: HX_LOGO,
     alt: "HobbyX",
-    className: className + ' w-auto dark:brightness-0 dark:invert'
+    className: className + ' w-auto dark:hidden'
+  }), /*#__PURE__*/React.createElement("img", {
+    src: SPLASH_LOGO,
+    alt: "HobbyX",
+    className: className + ' hidden w-auto dark:block'
   }));
 }
 function VolkCredit({
@@ -7780,7 +7981,7 @@ function Toaster() {
     className: "pointer-events-none absolute inset-x-0 bottom-12 z-[70] flex flex-col items-center px-6"
   }, toast && /*#__PURE__*/React.createElement("div", {
     key: toast.id,
-    className: "hobbyx-toast pointer-events-auto max-w-full rounded-full px-4 py-2.5 text-[13px] font-semibold shadow-xl",
+    className: "hobbyx-toast pointer-events-auto max-w-full rounded-[26px] px-5 py-2.5 text-center text-[13px] font-semibold leading-snug shadow-xl",
     style: style
   }, toast.msg));
 }
