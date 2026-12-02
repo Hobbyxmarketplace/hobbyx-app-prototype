@@ -5011,7 +5011,7 @@ function PromoQrSheet({
   }, tx('Please present this QR Code to staff when submitting in-store')), /*#__PURE__*/React.createElement("div", {
     className: "w-full space-y-1.5"
   }, expiryDate ? /*#__PURE__*/React.createElement("p", {
-    className: "text-[11px] font-medium leading-snug text-secondary-foreground"
+    className: "whitespace-nowrap text-center text-[10px] font-medium leading-snug text-secondary-foreground"
   }, txVars('*Valid for in-store submissions ｜ Valid until {{date}} ｜ Unlimited uses', {
     date: expiryDate
   })) : null, /*#__PURE__*/React.createElement("p", {
