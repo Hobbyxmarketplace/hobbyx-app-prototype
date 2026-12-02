@@ -8833,12 +8833,6 @@ function App() {
   const [booting, setBooting] = useRootState(true); // full-screen splash overlay (covers status bar)
   const [simOffline, setSimOffline] = useRootState(false);
   const [showPromoQr, setShowPromoQr] = useRootState(ACCOUNT.showPromoQr === true);
-  const [guideRun, setGuideRun] = useRootState(0); // bumps to restart the app at the order list with all tips reset
-  const showGuide = () => {
-    resetAppTips();
-    setPhase('app');
-    setGuideRun(n => n + 1);
-  };
   const realOnline = useOnline();
   const offline = simOffline || !realOnline;
   const [scale, setScale] = useRootState(1);
@@ -8920,11 +8914,7 @@ function App() {
     className: 'inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold shadow-md ring-1 ring-black/5 transition-colors ' + (showPromoQr ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-500')
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-4 w-4"
-  }, Icon.qr), showPromoQr ? 'Promo On' : 'Promo Off'), /*#__PURE__*/React.createElement("button", {
-    onClick: showGuide,
-    title: "Restart the app tour from the order list",
-    className: "inline-flex items-center gap-1.5 rounded-full bg-[#FF6400] px-3.5 py-2 text-sm font-bold text-white shadow-md ring-1 ring-black/5 transition-transform active:scale-95"
-  }, "Show Guide")), /*#__PURE__*/React.createElement("div", {
+  }, Icon.qr), showPromoQr ? 'Promo On' : 'Promo Off')), /*#__PURE__*/React.createElement("div", {
     style: {
       width: PW * scale,
       height: PH * scale,
@@ -8959,7 +8949,6 @@ function App() {
     showCredit: t.volkCredit,
     offline: offline
   }) : /*#__PURE__*/React.createElement(GradingApp, {
-    key: 'run' + guideRun,
     appearancePref: appearancePref,
     setAppearancePref: setAppearancePref,
     offline: offline,
