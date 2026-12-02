@@ -1,6 +1,7 @@
-/* HobbyX Multi-Grader — precompiled (JSX -> plain JS). Load order matches the original <script> order. */
+/* HobbyX — precompiled static build (no Babel/CDN at runtime) — faithful 1:1 of HobbyX App.html */
 
-/* ===== data.jsx ===== */
+
+/* ===== app2/data.jsx ===== */
 /* HobbyX — unified data model (shadcn rebuild)
    Categories HobbyX grades: Pokémon, Football, Basketball, One Piece, Kakawow, Yu-Gi-Oh!, Weiss Schwarz */
 const CATEGORIES = ['Pokémon', 'Football', 'Basketball', 'One Piece', 'Kakawow', 'Yu-Gi-Oh!', 'Weiss Schwarz'];
@@ -32,19 +33,64 @@ const PIPELINE = [{
 }, {
   key: 'completing',
   label: 'Completing',
-  desc: 'We\u2019re preparing your order. You\u2019ll receive an email and a push notification when your order is ready for pickup at HobbyX Store (MongKok).'
+  desc: 'Your order has been completed. You\u2019ll receive an email when cards are ready for pickup at HobbyX Store.'
 }, {
   key: 'complete',
   label: 'Ready for Pickup',
-  desc: 'Your order is complete and ready for pickup at HobbyX Store.'
+  desc: 'Ready for Pickup at Mongkok Store'
 }, {
   key: 'pickedUp',
   label: 'Picked Up',
   desc: 'Your order has been picked up. Thanks for grading with HobbyX!'
 }];
 const STEP_INDEX = Object.fromEntries(PIPELINE.map((s, i) => [s.key, i]));
+const PARTIAL_PICKUP_STEP = {
+  key: 'partialPickup',
+  label: 'Partially picked up',
+  desc: 'Some invoices were picked up. The rest is ready at Mongkok Store.'
+};
+function isOrderPreDetail(order) {
+  return !!(order && (order.status === 'arrived' || order.status === 'shipping'));
+}
+function getOrderDetailBlockedToastMessage(order) {
+  if (order && order.status === 'shipping') {
+    return tx('Your submission is in transit and has not been processed yet.');
+  }
+  if (order && order.status === 'arrived') {
+    return tx('Your submission has arrived at PSA but hasn\'t been processed yet.');
+  }
+  return tx('Details unavailable');
+}
+function preDetailStatusLabel(order) {
+  return order && order.status === 'shipping' ? tx('Shipping') : tx('Order Arrived');
+}
+function getInvoiceBiometricAvailability() {
+  const hasHardware = !!(window.PublicKeyCredential) && !window.__bioUnsupportedSim;
+  const isEnrolled = hasHardware;
+  return {
+    hasHardware,
+    isEnrolled,
+    canUseBiometrics: hasHardware && isEnrolled
+  };
+}
+function getInvoiceBiometricUnavailableToastMessage(availability) {
+  return availability.hasHardware
+    ? tx('Set up biometrics in your device settings first.')
+    : tx('This device doesn\'t support biometrics.');
+}
 function progressFor(key) {
   return STEP_INDEX[key] / (PIPELINE.length - 1);
+}
+
+// An item only counts as "graded" once it has a grade assigned. Until then —
+// even inside a Grades Ready / Completing / Complete order — it keeps its
+// original ungraded image, shows a "Not graded" status, and is dropped from
+// the reveal stories.
+function isGraded(it) {
+  return !!(it && it.grade);
+}
+function gradesReadyFor(order) {
+  return STEP_INDEX[order.status] >= STEP_INDEX.ready;
 }
 
 // status → badge intent. ALL neutral so every label looks the same.
@@ -68,14 +114,6 @@ function fmtShort(d) {
     day: 'numeric'
   });
 }
-// BGS / CGC show a specific completion date (no range): "Jun 15, 2026"
-function estDay(iso) {
-  return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', {
-    month: 'short',
-    day: '2-digit',
-    year: 'numeric'
-  });
-}
 function estRange(iso, estDaysStr) {
   const end = new Date(iso + 'T00:00:00');
   const days = +(/(\d+)/.exec(estDaysStr) || [, 30])[1];
@@ -90,57 +128,41 @@ function estRange(iso, estDaysStr) {
   if (sameYear) return `${fmtShort(start)} – ${fmtShort(end)}, ${end.getFullYear()}`;
   return `${fmtShort(start)}, ${start.getFullYear()} – ${fmtShort(end)}, ${end.getFullYear()}`;
 }
-const bgsItem = (cert, setName, player, bgs) => ({
-  cert,
-  setName,
-  player,
-  name: setName + ' ' + player,
-  category: 'Basketball',
-  certUrl: 'https://www.beckett.com/grading/card-lookup?item_type=BGS&item_id=' + cert,
-  ...(bgs ? {
-    bgs
-  } : {})
-});
-const cgcItem = (cert, name, extra) => ({
-  cert,
-  name,
-  category: 'Pokémon',
-  grader: 'CGC',
-  certUrl: 'https://www.cgccards.com/certlookup/' + cert,
-  ...(extra || {})
-});
-const ORDERS = [
-// Scenario 3 — "Empty certs, completing, delayed": turnaround card + delay notice, items still uploading
-{
+// Business Turnaround Days is shown as a range too, using the same span as
+// the completion date range so the two stay consistent with each other.
+function turnaroundRange(estDaysStr) {
+  const days = +(/(\d+)/.exec(estDaysStr) || [, 30])[1];
+  const span = Math.min(14, Math.max(5, Math.round(days / 10)));
+  return `${days - span}-${days} Business Days`;
+}
+const ORDERS = [{
   id: 'o1',
   name: 'Autograph Series — Mackenyu',
   category: 'One Piece',
-  service: 'Standard',
-  shipment: 'Jun 26 - Empty Certs Completing',
+  service: 'Regular',
+  shipment: 'May 15 · 1st Shipment',
   num: '26793937',
   itemCount: 1,
-  estDate: '2026-08-19',
-  est: 'Jul 19 - Aug 19, 2026',
-  estDays: '40 - 50 Business Days',
-  turnaround: '40 - 50 Business Days',
-  status: 'completing',
+  estDate: '2026-09-25',
+  est: estRange('2026-09-25', '90 Business Days'),
+  estDays: '90 Business Days',
+  status: 'research',
   group: 'progress',
   arrived: '2026-05-15',
-  listDateLabel: 'Est. by',
-  detailV2: true,
-  lastStep: 'complete',
-  itemsPending: true,
-  delayNote: 'We apologize for the delay with your order; PSA is working on it. Thank you for your patience.',
-  stepNotes: {
-    completing: 'We’re preparing your order. You’ll receive an email and a push notification when your order is ready for pickup at HobbyX Store (MongKok).'
-  },
   dates: {
-    arrived: 'Dec 22, 2025'
+    arrived: 'May 15, 2026',
+    prep: 'May 18, 2026'
   },
   items: [{
     cert: '159788540',
     name: '2024 One Piece OP-05 Monkey D. Luffy Leader Parallel',
     category: 'One Piece'
+  }],
+  invoices: [{
+    inv: 'H881001',
+    cards: 1,
+    pickedUp: false,
+    pickupDate: null
   }]
 }, {
   id: 'o6',
@@ -167,64 +189,71 @@ const ORDERS = [
   },
   items: [{
     cert: '159790033',
-    name: '2019 Pokémon S&M Hidden Fates Charizard GX Full Art #SV49',
+    name: '1999 Pokémon Game Charizard Holo Unlimited #4',
     category: 'Pokémon',
-    img: 'assets/card-charizardgx.jpg',
-    slab: 'assets/slab-charizardgx-psa.jpg',
-    grade: 'PSA 10',
-    sub: 'GEM MT 10',
+    img: PKM(4),
+    grade: 'PSA 7',
+    sub: 'NM 7',
     val: '$700 – $950',
     lbl: {
-      set: '2019 POKEMON S & M',
-      nm: 'F.A./CHARIZARD GX',
-      va: 'HIDDEN FATES',
-      no: '#SV49'
+      set: '1999 POKEMON GAME',
+      nm: 'CHARIZARD-HOLO',
+      va: '',
+      no: '#4'
     }
   }, {
     cert: '159790034',
-    name: '2023 Pokémon SV-P JP Detective Pikachu Pre-Order Promo #098',
+    name: '1999 Pokémon Game Blastoise Holo #2',
     category: 'Pokémon',
-    img: 'assets/card-detpikachu.jpg',
-    slab: 'assets/slab-detpikachu-psa.jpg',
-    grade: 'PSA 10',
-    sub: 'GEM MT 10',
+    img: PKM(2),
+    grade: 'PSA 8',
+    sub: 'NM-MT 8',
     val: '$250 – $360',
     lbl: {
-      set: '2023 POKEMON SV-P JP',
-      nm: 'DETECTIVE PIKACHU',
-      va: 'DET PIKACHU RTRNS PRE-ORDER',
-      no: '#098'
+      set: '1999 POKEMON GAME',
+      nm: 'BLASTOISE-HOLO',
+      va: '',
+      no: '#2'
     }
   }, {
     cert: '159790035',
-    name: '2025 Pokémon M2a JP Pikachu ex Special Art Rare #234',
+    name: '1999 Pokémon Game Venusaur Holo #15',
     category: 'Pokémon',
-    img: 'assets/card-pikachuex.jpg',
-    slab: 'assets/slab-pikachuex-psa.jpg',
-    grade: 'PSA 10',
-    sub: 'GEM MT 10',
+    img: PKM(15),
+    grade: 'PSA 9',
+    sub: 'MINT 9',
     val: '$300 – $440',
     lbl: {
-      set: '2025 POKEMON M2a JP',
-      nm: 'PIKACHU ex',
-      va: 'SPECIAL ART RARE',
-      no: '#234'
+      set: '1999 POKEMON GAME',
+      nm: 'VENUSAUR-HOLO',
+      va: '',
+      no: '#15'
     }
   }, {
     cert: '159790036',
-    name: '2022 Pokémon JPN SWSH VSTAR Universe Mewtwo VSTAR Full Art #221',
+    name: '1999 Pokémon Game Mewtwo Holo #10',
     category: 'Pokémon',
-    img: 'assets/card-mewtwo.jpg',
-    slab: 'assets/slab-mewtwo-psa.jpg',
-    grade: 'PSA 10',
-    sub: 'GEM MT 10',
+    img: PKM(10),
+    grade: 'PSA 8',
+    sub: 'NM-MT 8',
     val: '$110 – $170',
     lbl: {
-      set: '2022 POKEMON JPN.SWSH',
-      nm: 'FA/MEWTWO VSTAR',
-      va: 'VSTAR UNIVERSE',
-      no: '#221'
+      set: '1999 POKEMON GAME',
+      nm: 'MEWTWO-HOLO',
+      va: '',
+      no: '#10'
     }
+  }],
+  invoices: [{
+    inv: 'H881201',
+    cards: 24,
+    pickedUp: false,
+    pickupDate: null
+  }, {
+    inv: 'H881202',
+    cards: 20,
+    pickedUp: false,
+    pickupDate: null
   }]
 }, {
   id: 'o2',
@@ -247,138 +276,101 @@ const ORDERS = [
   },
   items: [{
     cert: '159788531',
-    name: '2026 Pokémon M3 JP Meowth ex Special Art Rare #114',
+    name: '1999 Pokémon Game Charizard Holo #4',
     category: 'Pokémon',
-    img: 'assets/card-meowth.jpg'
+    img: PKM(4)
   }, {
     cert: '159788532',
-    name: '2023 Pokémon CSM2c CS Moltres & Zapdos & Articuno GX Ultra Rare #185',
+    name: '1999 Pokémon Game Blastoise Holo #2',
     category: 'Pokémon',
-    img: 'assets/card-legendbirds.jpg'
+    img: PKM(2)
   }, {
     cert: '159788533',
-    name: '2024 Pokémon CS5b CS Origin Forme Palkia V Super Rare #139',
+    name: '1999 Pokémon Game Venusaur Holo #15',
     category: 'Pokémon',
-    img: 'assets/card-palkia.jpg'
+    img: PKM(15)
   }, {
     cert: '159788534',
-    name: '2024 Pokémon CS4.1 CS Pikachu VMAX #017',
+    name: '1999 Pokémon Game Mewtwo Holo #10',
     category: 'Pokémon',
-    img: 'assets/card-pikachuvmax-cs.jpg'
+    img: PKM(10)
   }, {
     cert: '159788535',
-    name: '2024 Pokémon SV8a JP Umbreon ex Special Art Rare #217',
+    name: '1999 Pokémon Game Gyarados Holo #6',
     category: 'Pokémon',
-    img: 'assets/card-umbreonex.jpg'
+    img: PKM(6)
   }, {
     cert: '159788536',
-    name: '2023 Pokémon CSM2a CS Lucario & Melmetal GX Ultra Rare #187',
+    name: '1999 Pokémon Game Raichu Holo #14',
     category: 'Pokémon',
-    img: 'assets/card-lucario-melmetal.jpg'
+    img: PKM(14)
   }, {
     cert: '159788537',
-    name: '2014 Pokémon Japanese XY Wild Blaze 1st Ed. M Charizard EX #055',
+    name: '1999 Pokémon Game Alakazam Holo #1',
     category: 'Pokémon',
-    img: 'assets/card-mcharizard.jpg'
+    img: PKM(1)
+  }],
+  invoices: [{
+    inv: 'H881301',
+    cards: 40,
+    pickedUp: false,
+    pickupDate: null
+  }, {
+    inv: 'H881302',
+    cards: 35,
+    pickedUp: false,
+    pickupDate: null
+  }, {
+    inv: 'H881303',
+    cards: 28,
+    pickedUp: false,
+    pickupDate: null
   }]
-},
-// Scenario 2 — "Partial pickup": invoices row, graded items, reveal, completing
-{
+}, {
   id: 'o7',
   name: 'Bulk Submission #7',
-  category: 'Pokémon',
-  service: 'Standard',
-  shipment: 'Aug 25 · 1st Shipment',
+  category: 'Yu-Gi-Oh!',
+  service: 'Premium 1',
+  shipment: 'May 20 · 2nd Shipment',
   num: '26781450',
-  itemCount: 4,
+  itemCount: 26,
   estDate: '2026-07-02',
   est: estRange('2026-07-02', '45 Business Days'),
   estDays: '45 Business Days',
-  status: 'completing',
+  status: 'research',
   group: 'progress',
-  arrived: '2026-05-22',
-  listDateLabel: 'Completion date',
-  listDate: 'Dec 23, 2025',
-  detailV2: true,
-  lastStep: 'complete',
-  hideTurnaround: true,
-  invoices: [{
-    inv: 'H418207',
-    cards: 1
-  }, {
-    inv: 'H418208',
-    cards: 1
-  }, {
-    inv: 'H418209',
-    cards: 1
-  }, {
-    inv: 'H418210',
-    cards: 1
-  }],
-  stepNotes: {
-    completing: 'We’re preparing your order. You’ll receive an email and a push notification when your order is ready for pickup at HobbyX Store (MongKok).'
-  },
+  arrived: '2026-05-20',
   dates: {
-    arrived: 'Dec 24, 2025',
-    completing: 'Dec 23, 2025'
+    arrived: 'May 20, 2026',
+    prep: 'May 24, 2026',
+    research: 'May 28, 2026'
   },
   items: [{
     cert: '159792010',
-    name: '1999 Pokémon Game Charizard-Holo #4',
-    category: 'Pokémon',
-    img: 'assets/card-from-charizard-psa8.jpg',
-    slab: 'assets/slab-charizard-psa8.png',
-    grade: 'PSA 8',
-    sub: 'NM-MT 8',
-    val: '$1,400 – $1,800',
-    lbl: {
-      set: '1999 POKEMON GAME',
-      nm: 'CHARIZARD-HOLO',
-      va: '',
-      no: '#4'
-    }
+    name: '2002 Yu-Gi-Oh! LOB Blue-Eyes White Dragon 1st Edition',
+    category: 'Yu-Gi-Oh!',
+    img: YGO(89631139)
   }, {
     cert: '159792011',
-    name: '2020 Pokémon SWSH Champion’s Path Charizard V #079',
-    category: 'Pokémon',
-    slab: 'assets/slab-charizardv-psa9.png',
-    grade: 'PSA 9',
-    sub: 'MINT 9',
-    val: '$90 – $140',
-    lbl: {
-      set: '2020 POKEMON SWSH',
-      nm: 'FA/CHARIZARD V',
-      va: 'CHAMPION’S PATH',
-      no: '#079'
-    }
+    name: '2002 Yu-Gi-Oh! LOB Dark Magician',
+    category: 'Yu-Gi-Oh!',
+    img: YGO(46986414)
   }, {
     cert: '159792012',
-    name: '2020 Pokémon SWSH Vivid Voltage Pikachu VMAX #044',
-    category: 'Pokémon',
-    slab: 'assets/slab-pikachu-psa10.png',
-    grade: 'PSA 10',
-    sub: 'GEM MT 10',
-    val: '$250 – $360',
-    lbl: {
-      set: '2020 POKEMON SWSH',
-      nm: 'FA/PIKACHU VMAX',
-      va: 'VIVID VOLTAGE',
-      no: '#044'
-    }
+    name: '2002 Yu-Gi-Oh! LOB Red-Eyes Black Dragon',
+    category: 'Yu-Gi-Oh!',
+    img: YGO(74677422)
+  }],
+  invoices: [{
+    inv: 'H881401',
+    cards: 14,
+    pickedUp: false,
+    pickupDate: null
   }, {
-    cert: '159792013',
-    name: '2020 Pokémon SWSH BSP Donphan-Holo #067',
-    category: 'Pokémon',
-    slab: 'assets/slab-donphan-psa10.png',
-    grade: 'PSA 10',
-    sub: 'GEM MT 10',
-    val: '$30 – $45',
-    lbl: {
-      set: '2020 POKEMON SWSH BSP',
-      nm: 'DONPHAN-HOLO',
-      va: 'PRERELEASE',
-      no: '#067'
-    }
+    inv: 'H881402',
+    cards: 12,
+    pickedUp: false,
+    pickupDate: null
   }]
 }, {
   id: 'o8',
@@ -404,19 +396,30 @@ const ORDERS = [
   },
   items: [{
     cert: '159793020',
-    name: '2026 Pokémon M3 JP Mega Clefable ex Special Art Rare #112',
+    name: '1999 Pokémon Game Ninetales Holo #12',
     category: 'Pokémon',
-    img: 'assets/card-megaclefable.jpg'
+    img: PKM(12)
   }, {
     cert: '159793021',
-    name: '2025 Pokémon MEP EN Mega Charizard X ex Ultra-Premium Collection #023',
+    name: '1999 Pokémon Game Nidoking Holo #11',
     category: 'Pokémon',
-    img: 'assets/card-megacharizardx.jpg'
+    img: PKM(11)
   }, {
     cert: '159793022',
-    name: '2025 Pokémon SV10 JP Rocket’s Mewtwo ex Special Art Rare #125',
+    name: '1999 Pokémon Game Zapdos Holo #16',
     category: 'Pokémon',
-    img: 'assets/card-rocketmewtwo.jpg'
+    img: PKM(16)
+  }],
+  invoices: [{
+    inv: 'H881501',
+    cards: 32,
+    pickedUp: false,
+    pickupDate: null
+  }, {
+    inv: 'H881502',
+    cards: 28,
+    pickedUp: false,
+    pickupDate: null
   }]
 }, {
   id: 'o5',
@@ -443,6 +446,12 @@ const ORDERS = [
     cert: '159790020',
     name: '2003 Topps Chrome LeBron James Rookie #111',
     category: 'Basketball'
+  }],
+  invoices: [{
+    inv: 'H881601',
+    cards: 8,
+    pickedUp: false,
+    pickupDate: null
   }]
 }, {
   id: 'o9',
@@ -470,68 +479,68 @@ const ORDERS = [
   },
   items: [{
     cert: '159794040',
-    name: '2025 Pokémon M2a JP Mega Lucario ex Mega Attack Rare #228',
+    name: '1999 Pokémon Game Machamp Holo 1st Edition #8',
     category: 'Pokémon',
-    img: 'assets/card-lucario.jpg',
-    slab: 'assets/slab-lucario-psa.jpg',
-    grade: 'PSA 10',
-    sub: 'GEM MT 10',
+    img: PKM(8),
+    grade: 'PSA 9',
+    sub: 'MINT 9',
     val: '$150 – $230',
     lbl: {
-      set: '2025 POKEMON M2a JP',
-      nm: 'MEGA LUCARIO ex',
-      va: 'MEGA ATTACK RARE',
-      no: '#228'
+      set: '1999 POKEMON GAME',
+      nm: 'MACHAMP-HOLO',
+      va: '1ST EDITION',
+      no: '#8'
     }
   }, {
     cert: '159794041',
-    name: '2023 Pokémon SV4a JP Gardevoir ex Special Art Rare #348',
+    name: '1999 Pokémon Game Poliwrath Holo #13',
     category: 'Pokémon',
-    img: 'assets/card-gardevoir.jpg',
-    slab: 'assets/slab-gardevoir-psa.jpg',
-    grade: 'PSA 10',
-    sub: 'GEM MT 10',
+    img: PKM(13),
+    grade: 'PSA 7',
+    sub: 'NM 7',
     val: '$55 – $85',
     lbl: {
-      set: '2023 POKEMON SV4a JP',
-      nm: 'GARDEVOIR ex',
-      va: 'SPECIAL ART RARE',
-      no: '#348'
+      set: '1999 POKEMON GAME',
+      nm: 'POLIWRATH-HOLO',
+      va: '',
+      no: '#13'
     }
+  }],
+  invoices: [{
+    inv: 'H881701',
+    cards: 5,
+    pickedUp: false,
+    pickupDate: null
   }]
-},
-// Scenario 1 — "Empty certs, pickup ready": no turnaround card, items still uploading, completing
-{
+}, {
   id: 'o10',
   name: 'Anime Series Draft',
   category: 'Weiss Schwarz',
-  service: 'Standard',
-  shipment: 'May 25 - Empty Certs Pickup Ready',
+  service: 'Premium 3',
+  shipment: 'May 22 · 2nd Shipment',
   num: '26799010',
   itemCount: 3,
   estDate: '2027-01-03',
   est: estRange('2027-01-03', '60 Business Days'),
   estDays: '60 Business Days',
-  status: 'completing',
+  status: 'research',
   group: 'progress',
-  arrived: '2026-05-20',
-  listDateLabel: 'Completion date',
-  listDate: 'Dec 22, 2025',
-  detailV2: true,
-  lastStep: 'complete',
-  itemsPending: true,
-  hideTurnaround: true,
-  stepNotes: {
-    completing: 'We’re preparing your order. You’ll receive an email and a push notification when your order is ready for pickup at HobbyX Store (MongKok).'
-  },
+  arrived: '2026-05-22',
   dates: {
-    arrived: 'Dec 23, 2025',
-    completing: 'Dec 22, 2025'
+    arrived: 'May 22, 2026',
+    prep: 'May 25, 2026'
   },
   items: [{
     cert: '159795050',
     name: '2025 Weiss Schwarz Hatsune Miku SP Signed',
-    category: 'Weiss Schwarz'
+    category: 'Weiss Schwarz',
+    img: 'assets/card-placeholder.png'
+  }],
+  invoices: [{
+    inv: 'H881801',
+    cards: 3,
+    pickedUp: false,
+    pickupDate: null
   }]
 }, {
   id: 'o4',
@@ -557,6 +566,29 @@ const ORDERS = [
     category: 'Football'
   }]
 }, {
+  id: 'o11',
+  name: 'Inbound Shipment',
+  category: 'Basketball',
+  service: 'Regular',
+  shipment: 'Jun 01 · 1st Shipment',
+  num: '26802011',
+  itemCount: 6,
+  estDate: '2027-02-01',
+  est: estRange('2027-02-01', '45 Business Days'),
+  estDays: '45 Business Days',
+  status: 'shipping',
+  group: 'progress',
+  arrived: '2026-06-01',
+  locked: true,
+  dates: {
+    arrived: 'Jun 01, 2026'
+  },
+  items: [{
+    cert: '159801011',
+    name: '2018 Panini Prizm Luka Doncic Rookie #280',
+    category: 'Basketball'
+  }]
+}, {
   id: 'c1',
   name: 'Super Express Order',
   category: 'Pokémon',
@@ -572,6 +604,19 @@ const ORDERS = [
   arrived: '2026-04-17',
   completedOn: 'May 15, 2026',
   tracking: '381339995314',
+  partialPickup: false,
+  allInvoicesPickedUp: true,
+  invoices: [{
+    inv: 'H118204',
+    cards: 2,
+    pickedUp: true,
+    pickupDate: 'May 18, 2026'
+  }, {
+    inv: 'H118205',
+    cards: 1,
+    pickedUp: true,
+    pickupDate: 'May 18, 2026'
+  }],
   dates: {
     arrived: 'Apr 17, 2026',
     prep: 'Apr 20, 2026',
@@ -588,7 +633,7 @@ const ORDERS = [
     cert: '46721747',
     name: '1999 Pokémon Game Charizard-Holo #4',
     category: 'Pokémon',
-    img: 'assets/card-from-charizard-psa8.jpg',
+    img: PKM(4),
     slab: 'assets/slab-charizard-psa8.png',
     grade: 'PSA 8',
     sub: 'NM-MT 8',
@@ -603,7 +648,7 @@ const ORDERS = [
     cert: '51482369',
     name: '2020 Pokémon SWSH Champion’s Path Charizard V #079',
     category: 'Pokémon',
-    img: 'assets/card-from-charizardv-psa9.jpg',
+    img: PKM(2),
     slab: 'assets/slab-charizardv-psa9.png',
     grade: 'PSA 9',
     sub: 'MINT 9',
@@ -618,7 +663,7 @@ const ORDERS = [
     cert: '59017663',
     name: '2020 Pokémon SWSH Vivid Voltage Pikachu VMAX #044',
     category: 'Pokémon',
-    img: 'assets/card-from-pikachu-psa10.jpg',
+    img: PKM(15),
     slab: 'assets/slab-pikachu-psa10.png',
     grade: 'PSA 10',
     sub: 'GEM MT 10',
@@ -646,6 +691,14 @@ const ORDERS = [
   arrived: '2026-05-18',
   completedOn: 'Jun 02, 2026',
   tracking: '381339774521',
+  partialPickup: false,
+  allInvoicesPickedUp: false,
+  invoices: [{
+    inv: 'H990001',
+    cards: 1,
+    pickedUp: false,
+    pickupDate: null
+  }],
   dates: {
     arrived: 'May 18, 2026',
     prep: 'May 20, 2026',
@@ -655,8 +708,7 @@ const ORDERS = [
     qa: 'May 29, 2026',
     ready: 'May 30, 2026',
     completing: 'Jun 01, 2026',
-    complete: 'Jun 02, 2026',
-    pickedUp: 'Jun 04, 2026'
+    complete: 'Jun 02, 2026'
   },
   items: [{
     cert: '137150278',
@@ -691,6 +743,14 @@ const ORDERS = [
   arrived: '2026-04-05',
   completedOn: 'Apr 28, 2026',
   tracking: '381339118822',
+  partialPickup: false,
+  allInvoicesPickedUp: true,
+  invoices: [{
+    inv: 'H104882',
+    cards: 2,
+    pickedUp: true,
+    pickupDate: 'May 01, 2026'
+  }],
   dates: {
     arrived: 'Apr 05, 2026',
     prep: 'Apr 08, 2026',
@@ -732,462 +792,169 @@ const ORDERS = [
       no: '#067'
     }
   }]
-},
-// ---- BGS + CGC sample orders (mixed-grader list) ----
-// BGS (6-step: Shipping, Order Arrived, In Processing, Grading & Assembly, Grades Ready, Pickup Ready)
-{
-  id: 'b4',
-  name: 'BGS Submission — On the way',
-  category: 'Basketball',
-  grader: 'BGS',
-  service: 'Express',
-  shipment: 'Jun 04 · 1st Shipment',
-  num: 'BGS26003',
-  itemCount: 4,
-  estDate: '2026-08-20',
-  est: estRange('2026-08-20', '45 Business Days'),
-  estDays: '45 Business Days',
-  status: 'shipping',
-  group: 'progress',
-  arrived: '2026-06-04',
-  dates: {},
-  items: [bgsItem('700100030', '2024 Panini Donruss', 'Cooper Flagg')]
 }, {
-  id: 'b1',
-  name: 'BGS Submission — Basketball',
-  category: 'Basketball',
-  grader: 'BGS',
-  service: 'Standard',
-  shipment: 'Jun 01 · 1st Shipment',
-  num: 'BGS26001',
-  itemCount: 12,
-  estDate: '2026-08-14',
-  est: estDay('2026-08-14'),
-  estDays: '50 Business Days',
-  status: 'arrived',
-  group: 'progress',
-  arrived: '2026-06-01',
-  dates: {
-    shipping: 'May 28, 2026',
-    arrived: 'Jun 01, 2026'
-  },
-  items: [bgsItem('700100001', '2024 Panini Prizm', 'Victor Wembanyama')]
-}, {
-  id: 'b5',
-  name: 'BGS In Processing',
-  category: 'Basketball',
-  grader: 'BGS',
-  service: 'Standard',
-  shipment: 'May 27 · 1st Shipment',
-  num: 'BGS26005',
-  itemCount: 3,
-  estDate: '2026-08-01',
-  est: estDay('2026-08-01'),
-  estDays: '45 Business Days',
-  status: 'processing',
-  group: 'progress',
-  arrived: '2026-05-27',
-  dates: {
-    shipping: 'May 22, 2026',
-    arrived: 'May 27, 2026',
-    processing: 'May 30, 2026'
-  },
-  items: [bgsItem('700100051', '2023 Panini Prizm', 'Victor Wembanyama'), bgsItem('700100052', '2022 Panini Select', 'Paolo Banchero'), bgsItem('700100053', '2021 Topps Chrome', 'Cade Cunningham')]
-}, {
-  id: 'b6',
-  name: 'BGS Grading & Assembly',
-  category: 'Basketball',
-  grader: 'BGS',
-  service: 'Express',
-  shipment: 'May 22 · 1st Shipment',
-  num: 'BGS26006',
-  itemCount: 3,
-  estDate: '2026-06-30',
-  est: estDay('2026-06-30'),
-  estDays: '25 Business Days',
-  status: 'gradingAssembly',
-  group: 'progress',
-  arrived: '2026-05-22',
-  dates: {
-    shipping: 'May 18, 2026',
-    arrived: 'May 22, 2026',
-    processing: 'May 25, 2026',
-    gradingAssembly: 'May 31, 2026'
-  },
-  // grade data exists in the backend already, but the UI must keep it hidden until Grades Ready (B-4)
-  items: [bgsItem('700100061', '2023 Panini Hoops', 'Scoot Henderson', {
-    overall: '9.5',
-    centering: '9.5',
-    corners: '9.5',
-    edges: '9',
-    surface: '9.5',
-    auto: '9'
-  }), bgsItem('700100062', '2022 Panini Mosaic', 'Chet Holmgren', {
-    overall: '9',
-    centering: '9',
-    corners: '9',
-    edges: '9',
-    surface: '9.5',
-    auto: '10'
-  }), bgsItem('700100063', '2021 Panini Prizm', 'Jalen Green', {
-    overall: '10',
-    centering: '10',
-    corners: '10',
-    edges: '9.5',
-    surface: '10',
-    auto: '10'
-  })]
-}, {
-  id: 'b2',
-  name: 'BGS Express Batch',
-  category: 'Basketball',
-  grader: 'BGS',
-  service: 'Express',
-  shipment: 'May 18 · 1st Shipment',
-  num: 'BGS26002',
-  itemCount: 3,
-  estDate: '2026-06-10',
-  est: estDay('2026-06-10'),
-  estDays: '20 Business Days',
-  status: 'ready',
-  group: 'progress',
-  arrived: '2026-05-18',
-  dates: {
-    shipping: 'May 14, 2026',
-    arrived: 'May 18, 2026',
-    processing: 'May 21, 2026',
-    gradingAssembly: 'May 28, 2026',
-    ready: 'Jun 04, 2026'
-  },
-  items: [bgsItem('700100010', '2023 Topps Chrome', 'LaMelo Ball', {
-    overall: '9.5',
-    centering: '9.5',
-    corners: '9.5',
-    edges: '9',
-    surface: '9.5',
-    auto: '10'
-  }), bgsItem('700100011', '2022 Panini Prizm', 'Anthony Edwards', {
-    overall: '9',
-    centering: '9',
-    corners: '9',
-    edges: '9',
-    surface: '9.5',
-    auto: '9'
-  }), bgsItem('700100012', '2021 Panini Select', 'Tyrese Haliburton', {
-    overall: '8.5',
-    centering: '9',
-    corners: '8.5',
-    edges: '8.5',
-    surface: '9',
-    auto: '9'
-  })]
-}, {
-  id: 'b3',
-  name: 'BGS Standard Order',
-  category: 'Basketball',
-  grader: 'BGS',
-  service: 'Standard',
-  shipment: 'Apr 20 · 1st Shipment',
-  num: 'BGS25988',
-  itemCount: 2,
-  est: 'May 22, 2026',
-  estDays: '25 Business Days',
-  status: 'pickupReady',
+  id: 'c4',
+  name: 'Value Plus Review',
+  category: 'Pokémon',
+  service: 'Value Plus',
+  shipment: 'May 20 · 1st Shipment',
+  turnaround: '60-90 Business Days',
+  num: '26688001',
+  itemCount: 8,
+  est: 'Aug 20, 2026',
+  estDays: '90 Business Days',
+  status: 'complete',
   group: 'completed',
-  arrived: '2026-04-20',
-  completedOn: 'May 20, 2026',
+  arrived: '2026-05-20',
+  completedOn: 'Jul 10, 2026',
+  partialPickup: true,
+  allInvoicesPickedUp: false,
+  invoices: [{
+    inv: 'H220001',
+    cards: 5,
+    pickedUp: true,
+    pickupDate: 'Jul 12, 2026'
+  }, {
+    inv: 'H220002',
+    cards: 3,
+    pickedUp: false,
+    pickupDate: null
+  }],
   dates: {
-    shipping: 'Apr 16, 2026',
-    arrived: 'Apr 20, 2026',
-    processing: 'Apr 23, 2026',
-    gradingAssembly: 'Apr 30, 2026',
-    ready: 'May 12, 2026',
-    completing: 'May 16, 2026',
-    pickupReady: 'May 20, 2026'
+    arrived: 'May 20, 2026',
+    prep: 'May 22, 2026',
+    research: 'May 28, 2026',
+    grading: 'Jun 10, 2026',
+    assembly: 'Jun 25, 2026',
+    qa: 'Jul 02, 2026',
+    ready: 'Jul 05, 2026',
+    completing: 'Jul 08, 2026',
+    complete: 'Jul 10, 2026'
   },
-  items: [bgsItem('700100020', '2022 Panini Select', 'Zion Williamson', {
-    overall: '10',
-    centering: '10',
-    corners: '10',
-    edges: '10',
-    surface: '10',
-    auto: '10'
-  }), bgsItem('700100021', '2020 Panini Prizm', 'Tyrese Maxey', {
-    overall: '9',
-    centering: '9.5',
-    corners: '9',
-    edges: '9',
-    surface: '9',
-    auto: '9'
-  })]
-},
-// CGC (PSA-shaped; CGC early statuses are list-only; invoice number is the primary identity)
-{
-  id: 'g5',
-  name: 'CGC Submission — In transit',
-  category: 'Pokémon',
-  grader: 'CGC',
-  cgcRoute: 'USA',
-  invoice: '1128455',
-  service: 'Standard',
-  shipment: 'Jun 02 · 1st Shipment',
-  num: 'CGC26004',
-  itemCount: 3,
-  estDate: '2026-08-22',
-  est: estDay('2026-08-22'),
-  estDays: '50 Business Days',
-  status: 'cgcTransit',
-  group: 'progress',
-  arrived: '2026-06-02',
-  dates: {},
-  items: [cgcItem('800200040', '2023 Pokémon Obsidian Flames Card')]
-}, {
-  id: 'g4',
-  name: 'CGC Submission — Submitted',
-  category: 'Pokémon',
-  grader: 'CGC',
-  cgcRoute: 'HK',
-  invoice: '1128454',
-  service: 'Standard',
-  shipment: 'Jun 03 · 1st Shipment',
-  num: 'CGC26003',
-  itemCount: 7,
-  estDate: '2026-08-25',
-  est: estDay('2026-08-25'),
-  estDays: '50 Business Days',
-  status: 'cgcHK',
-  group: 'progress',
-  arrived: '2026-06-03',
-  dates: {},
-  items: [cgcItem('800200030', '2024 Pokémon Temporal Forces Card')]
-}, {
-  id: 'g1',
-  name: 'CGC Submission — Pokémon',
-  category: 'Pokémon',
-  grader: 'CGC',
-  cgcRoute: 'HK',
-  invoice: '1128410',
-  service: 'Standard',
-  shipment: 'May 28 · 1st Shipment',
-  num: 'CGC26001',
-  itemCount: 3,
-  estDate: '2026-08-05',
-  est: estDay('2026-08-05'),
-  estDays: '45 Business Days',
-  status: 'research',
-  group: 'progress',
-  arrived: '2026-05-28',
-  dates: {
-    shipping: 'May 20, 2026',
-    cgcHK: 'May 22, 2026',
-    arrived: 'May 28, 2026',
-    research: 'Jun 02, 2026'
-  },
-  items: [cgcItem('800200001', '2023 Pokémon Scarlet & Violet Charizard ex #006'), cgcItem('800200002', '2023 Pokémon Paldea Evolved Iono SIR #269'), cgcItem('800200003', '2022 Pokémon Lost Origin Giratina V #186')]
-}, {
-  id: 'g6',
-  name: 'CGC ReHolder',
-  category: 'Pokémon',
-  grader: 'CGC',
-  cgcRoute: 'USA',
-  invoice: '1128377',
-  service: 'ReHolder',
-  reholder: true,
-  shipment: 'May 14 · 1st Shipment',
-  num: 'CGC25990',
-  itemCount: 2,
-  estDate: '2026-06-20',
-  est: estDay('2026-06-20'),
-  estDays: '20 Business Days',
-  status: 'assembly',
-  group: 'progress',
-  arrived: '2026-05-14',
-  dates: {
-    shipping: 'May 08, 2026',
-    cgcTransit: 'May 11, 2026',
-    arrived: 'May 14, 2026',
-    research: 'May 18, 2026',
-    assembly: 'Jun 01, 2026'
-  },
-  items: [cgcItem('800200061', '2021 Pokémon Evolving Skies Umbreon VMAX #215'), cgcItem('800200062', '2021 Pokémon Fusion Strike Mew VMAX #269')]
-}, {
-  id: 'g7',
-  name: 'CGC Grades Ready',
-  category: 'Pokémon',
-  grader: 'CGC',
-  cgcRoute: 'HK',
-  invoice: '1128390',
-  service: 'Express',
-  shipment: 'May 12 · 1st Shipment',
-  num: 'CGC25995',
-  itemCount: 2,
-  estDate: '2026-06-15',
-  est: estDay('2026-06-15'),
-  estDays: '25 Business Days',
-  status: 'ready',
-  group: 'progress',
-  arrived: '2026-05-12',
-  dates: {
-    shipping: 'May 06, 2026',
-    cgcHK: 'May 08, 2026',
-    arrived: 'May 12, 2026',
-    research: 'May 15, 2026',
-    grading: 'May 22, 2026',
-    assembly: 'May 29, 2026',
-    ready: 'Jun 03, 2026'
-  },
-  items: [cgcItem('800200071', '2012 Pokémon Plasma Storm Charizard 136/135', {
-    img: 'assets/card-charizard-plasma.jpg',
-    slab: 'assets/slab-charizard-plasma-cgc.png',
-    grade: 'CGC 9',
-    sub: 'MINT 9',
-    pop: 'Pop 143',
-    lbl: {
-      set: '2012 POKEMON PLASMA STORM',
-      nm: 'CHARIZARD',
-      va: '',
-      no: '136/135'
-    }
-  }), cgcItem('800200072', '1999 Pokémon Base Set Cosmos Holo Test Print Gyarados 6/102', {
-    img: 'assets/card-gyarados-testprint.jpg',
-    slab: 'assets/slab-gyarados-testprint-cgc.png',
-    grade: 'CGC 10',
-    sub: 'GEM MINT 10',
-    pop: 'Pop 96',
-    lbl: {
-      set: '1999 POKEMON BASE SET TEST PRINT',
-      nm: 'GYARADOS',
-      va: 'COSMOS HOLO',
-      no: '6/102'
-    }
-  })]
-}, {
-  id: 'g2',
-  name: 'CGC Express Batch',
-  category: 'Pokémon',
-  grader: 'CGC',
-  cgcRoute: 'USA',
-  invoice: '1128321',
-  service: 'Express',
-  shipment: 'May 10 · 2nd Shipment',
-  num: 'CGC26002',
-  itemCount: 4,
-  estDate: '2026-06-12',
-  est: estDay('2026-06-12'),
-  estDays: '20 Business Days',
-  status: 'completing',
-  group: 'progress',
-  arrived: '2026-05-10',
-  dates: {
-    shipping: 'May 04, 2026',
-    cgcTransit: 'May 07, 2026',
-    arrived: 'May 10, 2026',
-    research: 'May 14, 2026',
-    grading: 'May 20, 2026',
-    assembly: 'May 26, 2026',
-    ready: 'May 30, 2026',
-    completing: 'Jun 03, 2026'
-  },
-  items: [cgcItem('800200010', '1999 Pokémon Base Set 1st Edition Charizard-Holo #4', {
-    img: 'assets/card-charizard-base.jpg',
-    slab: 'assets/slab-charizard-cgc10.png',
-    grade: 'CGC 10',
-    sub: 'PRISTINE 10',
-    pop: 'Pop 124',
-    lbl: {
-      set: '1999 POKEMON BASE SET 1ST ED',
-      nm: 'CHARIZARD',
-      va: 'HOLO',
-      no: '#4'
-    }
-  }), cgcItem('800200011', '2000 Pokémon Japanese Awakening Legends Shining Gyarados Holo', {
-    back: 'assets/cgc-back-pokemon-silver.jpg',
-    img: 'assets/card-gyarados.jpg',
-    slab: 'assets/slab-gyarados-cgc10.png',
-    grade: 'CGC 10',
-    sub: 'GEM MINT 10',
-    pop: 'Pop 58',
-    lbl: {
-      set: '2000 POKEMON JAPANESE AWAKENING LEGENDS',
-      nm: 'SHINING GYARADOS',
-      va: 'HOLO',
-      no: ''
-    }
-  }), cgcItem('800200012', '2003 Pokémon Skyridge Crystal Celebi Holo 145/144', {
-    img: 'assets/card-celebi.jpg',
-    slab: 'assets/slab-celebi-cgc10.png',
-    grade: 'CGC 10',
-    sub: 'PRISTINE 10',
-    pop: 'Pop 41',
-    lbl: {
-      set: '2003 POKEMON SKYRIDGE',
-      nm: 'CELEBI',
-      va: 'HOLO',
-      no: '145/144'
-    }
-  }),
-  // Hobby Coin: no card-shaped cert → listed, but no grade and no reveal
-  {
-    cert: '800200013',
-    name: '2024 Hobby Coin — Commemorative',
-    category: 'Hobby Coin',
-    grader: 'CGC',
-    ineligible: true
+  items: [{
+    cert: '88001001',
+    name: '2023 Pokémon SV Paldea Evolved Sprigatito #196',
+    category: 'Pokémon',
+    img: PKM(1),
+    grade: 'PSA 9',
+    sub: 'MINT 9'
+  }, {
+    cert: '88001002',
+    name: '2023 Pokémon SV Obsidian Flames Charizard ex #215',
+    category: 'Pokémon',
+    img: PKM(4),
+    grade: 'PSA 10',
+    sub: 'GEM MT 10'
   }]
 }, {
-  id: 'g3',
-  name: 'CGC Express Order',
-  category: 'Pokémon',
-  grader: 'CGC',
-  cgcRoute: 'HK',
-  invoice: '1128102',
-  service: 'Express',
-  shipment: 'Apr 12 · 1st Shipment',
-  num: 'CGC25970',
-  itemCount: 2,
-  est: 'May 04, 2026',
+  id: 'c5',
+  name: 'Regular Order — Partial Pickup',
+  category: 'Basketball',
+  service: 'Regular',
+  shipment: 'Jun 01 · 2nd Shipment',
+  turnaround: '10-15 Business Days',
+  num: '26691002',
+  itemCount: 6,
+  est: 'Jun 20, 2026',
   estDays: '15 Business Days',
-  status: 'pickedUp',
+  status: 'complete',
   group: 'completed',
-  arrived: '2026-04-12',
-  completedOn: 'May 02, 2026',
+  arrived: '2026-06-01',
+  completedOn: 'Jun 18, 2026',
+  partialPickup: true,
+  allInvoicesPickedUp: false,
+  invoices: [{
+    inv: 'H330001',
+    cards: 2,
+    pickedUp: true,
+    pickupDate: 'Jun 20, 2026'
+  }, {
+    inv: 'H330002',
+    cards: 2,
+    pickedUp: true,
+    pickupDate: 'Jun 21, 2026'
+  }, {
+    inv: 'H330003',
+    cards: 2,
+    pickedUp: false,
+    pickupDate: null
+  }],
   dates: {
-    shipping: 'Apr 06, 2026',
-    cgcHK: 'Apr 08, 2026',
-    arrived: 'Apr 12, 2026',
-    research: 'Apr 15, 2026',
-    grading: 'Apr 20, 2026',
-    assembly: 'Apr 24, 2026',
-    ready: 'Apr 28, 2026',
-    completing: 'Apr 30, 2026',
-    complete: 'May 02, 2026',
-    pickedUp: 'May 05, 2026'
+    arrived: 'Jun 01, 2026',
+    prep: 'Jun 03, 2026',
+    research: 'Jun 05, 2026',
+    grading: 'Jun 10, 2026',
+    assembly: 'Jun 14, 2026',
+    qa: 'Jun 16, 2026',
+    ready: 'Jun 17, 2026',
+    completing: 'Jun 18, 2026',
+    complete: 'Jun 18, 2026'
   },
-  items: [cgcItem('800200020', '2005 Pokémon EX Deoxys Rayquaza Gold Star Holo 107/107', {
-    img: 'assets/card-rayquaza.jpg',
-    slab: 'assets/slab-rayquaza-cgc10.png',
-    grade: 'CGC 10',
-    sub: 'GEM MINT 10',
-    pop: 'Pop 212',
-    lbl: {
-      set: '2005 POKEMON EX DEOXYS',
-      nm: 'RAYQUAZA',
-      va: 'HOLO',
-      no: '107/107'
-    }
-  }), cgcItem('800200021', '2010 Pokémon Undaunted Umbreon Holo 86/90', {
-    img: 'assets/card-umbreon-undaunted.jpg',
-    slab: 'assets/slab-umbreon-undaunted-cgc.png',
-    grade: 'CGC 8.5',
-    sub: 'NM/MINT+ 8.5',
-    pop: 'Pop 87',
-    lbl: {
-      set: '2010 POKEMON UNDAUNTED',
-      nm: 'UMBREON',
-      va: 'HOLO',
-      no: '86/90'
-    }
-  })]
+  items: [{
+    cert: '91002001',
+    name: '2018 Panini Prizm Luka Dončić RC #280',
+    category: 'Basketball',
+    grade: 'PSA 10',
+    sub: 'GEM MT 10'
+  }, {
+    cert: '91002002',
+    name: '2019 Panini Prizm Zion Williamson RC #248',
+    category: 'Basketball',
+    grade: 'PSA 9',
+    sub: 'MINT 9'
+  }]
+}, {
+  id: 'c6',
+  name: 'Express Dual Invoice',
+  category: 'Football',
+  service: 'Super Express',
+  shipment: 'Jul 02 · 1st Shipment',
+  turnaround: '40-50 Business Days',
+  num: '26692003',
+  itemCount: 5,
+  est: 'Jul 15, 2026',
+  estDays: '10 Business Days',
+  status: 'complete',
+  group: 'completed',
+  arrived: '2026-07-02',
+  completedOn: 'Jul 12, 2026',
+  partialPickup: false,
+  allInvoicesPickedUp: false,
+  invoices: [{
+    inv: 'H440001',
+    cards: 3,
+    pickedUp: false,
+    pickupDate: null
+  }, {
+    inv: 'H440002',
+    cards: 2,
+    pickedUp: false,
+    pickupDate: null
+  }],
+  dates: {
+    arrived: 'Jul 02, 2026',
+    prep: 'Jul 04, 2026',
+    research: 'Jul 06, 2026',
+    grading: 'Jul 08, 2026',
+    assembly: 'Jul 10, 2026',
+    qa: 'Jul 11, 2026',
+    ready: 'Jul 11, 2026',
+    completing: 'Jul 12, 2026',
+    complete: 'Jul 12, 2026'
+  },
+  items: [{
+    cert: '92003001',
+    name: '2020 Panini Prizm Justin Herbert RC #325',
+    category: 'Football',
+    grade: 'PSA 10',
+    sub: 'GEM MT 10'
+  }, {
+    cert: '92003002',
+    name: '2018 Panini Prizm Lamar Jackson RC #215',
+    category: 'Football',
+    grade: 'PSA 9',
+    sub: 'MINT 9'
+  }]
 }];
 
 // Pad each order's items up to its stated itemCount with neutral placeholder
@@ -1195,7 +962,6 @@ const ORDERS = [
 // exactly as many cards as the count printed on the order. Completed orders
 // already carry their full set, so nothing is added there.
 ORDERS.forEach(o => {
-  if (o.grader && o.grader !== 'PSA') return; // BGS/CGC mocks carry their explicit items
   const base = parseInt(o.num, 10) || 1000;
   let n = o.items.length;
   while (o.items.length < o.itemCount) {
@@ -1224,48 +990,20 @@ const SORTS = [{
   label: 'Date Arrived · Oldest',
   short: 'Oldest'
 }];
-// Filters match on the customer-facing LABEL, so "Order Arrived" / "Grading" etc. work across graders (LI-2).
 const STATUS_FILTERS = [{
   key: 'all',
   label: 'All Statuses'
-}, ...['Shipping', 'Submitted to CGC HK', 'In transit to CGC USA', 'Order Arrived', 'In Processing', 'Research & ID', 'Grading', 'Grading & Assembly', 'Assembly', 'Grades Ready', 'Completing'].map(l => ({
-  key: l,
-  label: l
+}, ...['arrived', 'research', 'grading', 'assembly', 'ready', 'completing'].map(k => ({
+  key: k,
+  label: PIPELINE[STEP_INDEX[k]].label
 }))];
 const COMPLETED_STATUS_FILTERS = [{
   key: 'all',
   label: 'All Statuses'
-}, ...['Ready for Pickup', 'Picked Up'].map(l => ({
-  key: l,
-  label: l
+}, ...['complete', 'pickedUp'].map(k => ({
+  key: k,
+  label: PIPELINE[STEP_INDEX[k]].label
 }))];
-
-// Status filter options per grader (LI-2). PSA keeps exactly the options it had before; BGS / CGC list their own customer-visible statuses.
-function statusOptionsFor(grader, tab) {
-  const done = tab === 'completed';
-  const mk = labels => [{
-    key: 'all',
-    label: 'All Statuses'
-  }, ...labels.map(l => ({
-    key: l,
-    label: l
-  }))];
-  if (grader === 'PSA') return done ? mk(['Ready for Pickup', 'Picked Up']) : mk(['Order Arrived', 'Research & ID', 'Grading', 'Assembly', 'Grades Ready', 'Completing']);
-  const fromPipe = pl => {
-    const cut = pl.findIndex(x => x.key === 'complete' || x.key === 'pickupReady');
-    // Same set as PSA: it starts at Order Arrived (Shipping and the CGC transit legs are not offered, like PSA)
-    const early = {
-      shipping: 1,
-      cgcHK: 1,
-      cgcTransit: 1
-    };
-    return done ? pl.slice(cut).map(x => x.label) : pl.slice(0, cut).filter(x => !early[x.key]).map(x => x.label);
-  };
-  if (grader === 'BGS') return mk(fromPipe(BGS_PIPELINE));
-  if (grader === 'CGC') return mk(fromPipe(CGC_PIPELINE));
-  if (grader === 'GEA') return mk([]); // GEA: no orders / statuses defined yet
-  return done ? COMPLETED_STATUS_FILTERS : STATUS_FILTERS; // All graders: the full set
-}
 const NOTIFICATIONS = [{
   id: 'n1',
   icon: 'sparkles',
@@ -1288,11 +1026,74 @@ const NOTIFICATIONS = [{
   id: 'n3',
   icon: 'truck',
   title: 'Ready for Pickup',
-  body: 'Your order Super Express Order is ready for pickup.',
-  ship: 'August 24 - 1st Shipment',
+  body: 'Your invoice for Autograph Single — Rayquaza is ready for pickup.',
+  ship: 'Jun 05 · 1st Shipment',
   time: '3d ago',
   unread: false,
+  orderId: 'c3'
+}, {
+  id: 'n3b',
+  icon: 'truck',
+  title: 'Ready for Pickup',
+  body: 'Your order Express Dual Invoice is ready for pickup.',
+  ship: 'Jul 02 · 1st Shipment',
+  time: '12h ago',
+  unread: true,
+  orderId: 'c6'
+}, {
+  id: 'n5',
+  icon: 'check',
+  title: 'Invoice Collected',
+  body: 'Invoice H118204 for your order Super Express has been collected.',
+  ship: 'May 26 · 2nd Shipment',
+  time: '1h ago',
+  unread: true,
   orderId: 'c1'
+}, {
+  id: 'n5b',
+  icon: 'check',
+  title: 'Invoice Collected',
+  body: 'Invoice H118205 for your order Super Express has been collected.',
+  ship: 'May 26 · 2nd Shipment',
+  time: '1h ago',
+  unread: false,
+  orderId: 'c1'
+}, {
+  id: 'n6',
+  icon: 'check',
+  title: 'Invoice Collected',
+  body: 'Invoice H104882 for your order Regular has been collected.',
+  ship: 'Apr 28 · 1st Shipment',
+  time: '2d ago',
+  unread: false,
+  orderId: 'c2'
+}, {
+  id: 'n7',
+  icon: 'check',
+  title: 'Invoice Collected',
+  body: 'Invoice H220001 for your order Value Plus has been collected.',
+  ship: 'May 20 · 1st Shipment',
+  time: '4h ago',
+  unread: true,
+  orderId: 'c4'
+}, {
+  id: 'n8',
+  icon: 'check',
+  title: 'Invoice Collected',
+  body: 'Invoice H330001 for your order Regular has been collected.',
+  ship: 'Jun 01 · 2nd Shipment',
+  time: '6h ago',
+  unread: false,
+  orderId: 'c5'
+}, {
+  id: 'n8b',
+  icon: 'check',
+  title: 'Invoice Collected',
+  body: 'Invoice H330002 for your order Regular has been collected.',
+  ship: 'Jun 01 · 2nd Shipment',
+  time: '5h ago',
+  unread: false,
+  orderId: 'c5'
 }, {
   id: 'n4',
   icon: 'check',
@@ -1302,44 +1103,6 @@ const NOTIFICATIONS = [{
   time: '5d ago',
   unread: false,
   orderId: 'o4'
-},
-// BGS / CGC pushes: mid + late statuses open detail; early statuses land on the list (N-1, N-2)
-{
-  id: 'n5',
-  icon: 'sparkles',
-  title: 'Grades Ready',
-  body: 'Your BGS grades for BGS Express Batch are ready.',
-  time: '4h ago',
-  unread: true,
-  orderId: 'b2',
-  grader: 'BGS'
-}, {
-  id: 'n6',
-  icon: 'sparkles',
-  title: 'Completing',
-  body: 'Your CGC grades for CGC Express Batch are ready.',
-  time: '6h ago',
-  unread: true,
-  orderId: 'g2',
-  grader: 'CGC'
-}, {
-  id: 'n7',
-  icon: 'globe',
-  title: 'In transit to CGC USA',
-  body: 'Your CGC submission is on its way to CGC USA.',
-  time: '2d ago',
-  unread: false,
-  orderId: 'g5',
-  grader: 'CGC'
-}, {
-  id: 'n8',
-  icon: 'truck',
-  title: 'Shipping',
-  body: 'Your BGS submission is on its way to BGS.',
-  time: '3d ago',
-  unread: false,
-  orderId: 'b4',
-  grader: 'BGS'
 }];
 const ACCOUNT = {
   name: 'Alex Carter',
@@ -1364,7 +1127,7 @@ const ACCOUNT = {
     items: [['Appearance', 'sun'], ['Language', 'globe'], ['Notifications', 'bell'], ['Biometrics for Invoices', 'fingerprint']]
   }, {
     group: 'Support',
-    items: [['App Walkthrough', 'sparkles'], ['Help Centre', 'help'], ['Terms & Policies', 'doc'], ['Contact Us', 'mail'], ['Sign Out', 'signout']]
+    items: [['Help Centre', 'help'], ['Terms & Policies', 'doc'], ['Contact Us', 'mail'], ['Sign Out', 'signout']]
   }, {
     group: 'Remove Account',
     items: [['Delete Account', 'trash']]
@@ -1395,182 +1158,17 @@ const EMAIL_LANGS = ['English', '繁體中文 (Traditional Chinese)'];
 function slotId(cert) {
   return 'card-' + cert;
 }
-// Early, LIST-ONLY statuses (E-1): visible in the list, no detail screen.
-const EARLY_STATUSES = {
-  shipping: {
-    label: 'Shipping',
-    icon: 'truck'
-  },
-  arrived: {
-    label: 'Order Arrived',
-    icon: 'inbox'
-  },
-  cgcHK: {
-    label: 'Submitted to CGC HK',
-    icon: 'upload'
-  },
-  cgcTransit: {
-    label: 'In transit to CGC USA',
-    icon: 'globe'
-  }
-};
-function isOrderPreDetail(order) {
-  return !!(order && EARLY_STATUSES[order.status]);
-}
-const GRADERS_LIST = ['PSA', 'BGS', 'CGC', 'GEA'];
-function graderOf(o) {
-  return o && o.grader || 'PSA';
-}
-
-// ---- per-grader pipelines (B-1, B-8, C-1, C-5, C-7) ----
-const BGS_PIPELINE = [{
-  key: 'shipping',
-  label: 'Shipping',
-  desc: 'Your submission is on its way to BGS.'
-}, {
-  key: 'arrived',
-  label: 'Order Arrived',
-  desc: 'Your submission has arrived at BGS.'
-}, {
-  key: 'processing',
-  label: 'In Processing',
-  desc: 'Your submission is being researched so each item can be correctly identified on the BGS label.'
-}, {
-  key: 'gradingAssembly',
-  label: 'Grading & Assembly',
-  desc: 'Your submission is going through the authentication and grading process, and BGS labels are being printed and each eligible item sealed within a BGS holder.'
-}, {
-  key: 'ready',
-  label: 'Grades Ready',
-  desc: 'Your BGS grades are ready.'
-}, {
-  key: 'completing',
-  label: 'Completing',
-  desc: 'We\u2019re preparing your order. You\u2019ll receive an email and a push notification when your order is ready for pickup at HobbyX Store (MongKok).'
-}, {
-  key: 'pickupReady',
-  label: 'Ready for Pickup',
-  desc: 'Your order is complete and ready for pickup at HobbyX Store.'
-}];
-const CGC_PIPELINE = [{
-  key: 'shipping',
-  label: 'Shipping',
-  desc: 'Your submission is on its way to CGC.'
-}, {
-  key: 'cgcHK',
-  label: 'Submitted to CGC HK',
-  desc: 'Your submission has been submitted to CGC Hong Kong.'
-}, {
-  key: 'cgcTransit',
-  label: 'In transit to CGC USA',
-  desc: 'Your submission is in transit to CGC USA.'
-}, {
-  key: 'arrived',
-  label: 'Order Arrived',
-  desc: 'CGC has received your submission.'
-}, {
-  key: 'research',
-  label: 'Research & ID',
-  desc: 'Your submission is being researched so each item can be correctly identified on the CGC label.'
-}, {
-  key: 'grading',
-  label: 'Grading',
-  desc: 'Your submission is going through the authentication and grading process.'
-}, {
-  key: 'assembly',
-  label: 'Assembly',
-  desc: 'CGC labels are being printed and each eligible item is being sonically sealed within a CGC holder.'
-},
-// C-5: this is CGC's own centre status — NOT HobbyX store pickup
-{
-  key: 'ready',
-  label: 'Grades Ready',
-  desc: 'Your order is ready for Grade Reveal.'
-}, {
-  key: 'completing',
-  label: 'Completing',
-  desc: 'We\u2019re preparing your order. You\u2019ll receive an email and a push notification when your order is ready for pickup at HobbyX Store (MongKok).'
-}, {
-  key: 'complete',
-  label: 'Ready for Pickup',
-  desc: 'Your order is complete and ready for pickup at HobbyX Store.'
-}, {
-  key: 'pickedUp',
-  label: 'Picked Up',
-  desc: 'Your order has been picked up. Thanks for grading with HobbyX!'
-}];
-function pipelineFor(o) {
-  const g = graderOf(o);
-  if (g === 'BGS') return BGS_PIPELINE;
-  if (g === 'CGC') {
-    // C-7 + one origin leg per order: shipped via HK *or* direct to USA, never both
-    const skip = o.cgcRoute === 'USA' ? 'cgcHK' : 'cgcTransit';
-    return CGC_PIPELINE.filter(s => s.key !== skip && !(o.reholder && s.key === 'grading'));
-  }
-  return o.lastStep ? PIPELINE.slice(0, STEP_INDEX[o.lastStep] + 1) : PIPELINE;
-}
-function stepIdxFor(o) {
-  return pipelineFor(o).findIndex(s => s.key === o.status);
-}
-function statusLabelOf(o) {
-  const st = pipelineFor(o).find(s => s.key === o.status);
-  return st ? st.label : EARLY_STATUSES[o.status] ? EARLY_STATUSES[o.status].label : o.status;
-}
-function progressForOrder(o) {
-  const steps = graderOf(o) === 'PSA' ? PIPELINE : pipelineFor(o);
-  const i = steps.findIndex(s => s.key === o.status);
-  return i < 0 ? 0 : i / (steps.length - 1);
-}
-// Customer-visible grades (B-4, C-3): BGS from Grades Ready, CGC only from Completing, PSA from Grades Ready.
-function gradesReadyFor(o) {
-  const g = graderOf(o),
-    steps = pipelineFor(o),
-    i = stepIdxFor(o);
-  if (i < 0) return false;
-  const gate = 'ready'; // PSA, BGS and CGC: grades (and the CGC reveal) from Grades Ready onward
-  return i >= steps.findIndex(s => s.key === gate);
-}
-// same shared scheme as PSA: green from Grades Ready onward
-function statusIntentFor(o) {
-  const st = pipelineFor(o),
-    i = stepIdxFor(o),
-    r = st.findIndex(x => x.key === 'ready');
-  return i >= r && r >= 0 ? 'success' : 'neutral';
-}
-// BGS always, CGC until grades are public: items shown as text rows (no slab / image)
-function isTextMode(o) {
-  const g = graderOf(o);
-  return g === 'BGS' || g === 'CGC' && !gradesReadyFor(o);
-}
-function isGraded(it) {
-  return !!(it && it.grade);
-}
 Object.assign(window, {
-  statusOptionsFor,
-  BGS_PIPELINE,
-  CGC_PIPELINE,
-  pipelineFor,
-  stepIdxFor,
-  progressForOrder,
-  statusIntentFor,
-  isTextMode,
-  EARLY_STATUSES,
-  statusLabelOf,
-  GRADERS_LIST,
-  graderOf,
   CATEGORIES,
   PIPELINE,
   STEP_INDEX,
   progressFor,
   statusIntent,
-  TODAY,
-  isOrderPreDetail,
-  isGraded,
-  gradesReadyFor,
   ORDERS,
   TABS,
   SORTS,
   STATUS_FILTERS,
+  COMPLETED_STATUS_FILTERS,
   NOTIFICATIONS,
   ACCOUNT,
   PAYOUT_METHODS,
@@ -1578,7 +1176,7 @@ Object.assign(window, {
   slotId
 });
 
-/* ===== i18n.jsx ===== */
+/* ===== app2/i18n.jsx ===== */
 /* HobbyX — i18n (English + Traditional Chinese for Hong Kong)
    tx(englishString) → returns the translation for the current language,
    or the original string if there's no entry (so card product names,
@@ -1691,6 +1289,21 @@ const ZH = {
   'Graded': '已評級',
   'In vault': '保險庫',
   'HobbyX member since 2023': '自 2023 年起成為 HobbyX 會員',
+  'Delete your account?': '刪除你的帳戶？',
+  'Delete account': '刪除帳戶',
+  'Your account will be scheduled for deletion. You will have a period of 30 days to reactivate your account using the link sent to your registered email address. If your account is not reactivated within this period, your account and all associated data will be permanently deleted and cannot be recovered.': '你的帳戶將被安排刪除。你有 30 天的期限，可使用傳送至你註冊電郵地址的連結重新啟用帳戶。如未在此期限內重新啟用，你的帳戶及所有相關資料將被永久刪除，且無法復原。',
+  'The reactivation link will be sent to': '重新啟用連結將傳送至',
+  'Your account has been scheduled for deletion. A reactivation link has been sent to': '你的帳戶已安排刪除。重新啟用連結已傳送至',
+  'This link is valid for 30 days.': '此連結有效期為 30 天。',
+  'What will be deleted': '將被刪除的資料',
+  'Your profile, preferences, and other personal data associated with your account.': '你的個人資料、偏好設定及其他與帳戶相關的個人資料。',
+  'Data we may retain': '可能保留的資料',
+  'Certain transaction records may be retained where required for legal, tax, or accounting purposes. Such records will not be used for marketing.': '基於法律、稅務或會計需要，部分交易記錄可能會被保留，且不會用於市場推廣。',
+  'Confirmation required': '須予確認',
+  'Grading submissions': '評級提交',
+  'Marketplace listings': '市場上架',
+  'I understand that if my account is permanently deleted, I will lose access to any in-progress grading submissions, including tracking and related order information.': '本人明白如帳戶被永久刪除，本人將無法再存取任何進行中的評級提交，包括追蹤及相關訂單資料。',
+  'I understand that if my account is permanently deleted, any active HobbyX Marketplace listings will be removed and I will no longer have access to related sale information.': '本人明白如帳戶被永久刪除，任何進行中的 HobbyX 市場上架項目將被移除，本人亦將無法再存取相關出售資料。',
   'Shipping to you': '寄送中',
   'In grading': '評級中',
   // —— pipeline / statuses ——
@@ -1716,75 +1329,51 @@ const ZH = {
   // —— pipeline step descriptions ——
   'Your submission has arrived at the grading facility and been logged in.': '你的提交物品已送達評級中心並完成登記。',
   'Items are being unpacked, sorted and prepared for grading.': '物品正在拆封、分類並準備評級。',
-  'App Walkthrough': '使用導覽',
-  'Tips will show again as you use the app.': '使用 App 時將再次顯示提示。',
-  'Tip {n} of {t}': '提示 {n}／{t}',
-  'Skip tips': '略過提示',
-  'Next': '下一步',
-  'Got it': '知道了',
-  'Switch grading company': '切換評級公司',
-  'Tap PSA, BGS or CGC to see that company’s orders. Press and hold a capsule, then drag it to put your favourite first.': '點按 PSA、BGS 或 CGC 查看該公司的訂單。長按標籤並拖動，可將常用的排在最前。',
-  'In Progress and Completed': '處理中與已完成',
-  'Orders still being graded are under In Progress. Orders ready for pickup or already picked up move to Completed.': '評級中的訂單會顯示在「處理中」。可取貨或已取貨的訂單會移到「已完成」。',
-  'Search, sort and filter': '搜尋、排序及篩選',
-  'Search by service name, sort newest or oldest first, or show only orders at one status.': '按服務名稱搜尋、按最新或最舊排序，或只顯示某個狀態的訂單。',
-  'Open an order': '打開訂單',
-  'Tap an order to see its status timeline, invoices and cards.': '點按訂單查看其狀態進度、發票及卡片。',
-  'Orders not processed yet': '尚未處理的訂單',
-  'Faded orders are on their way or have just arrived. Their details open once processing starts. Tap one to see where it is.': '淡色的訂單正在運送中或剛送達，開始處理後才可查看詳情。點按可查看目前進度。',
-  'Updates about your orders show up here. A dot means there’s something new.': '訂單更新會顯示在這裡。圓點代表有新消息。',
-  'Your account': '你的帳戶',
-  'Appearance, language, Face/Touch ID for invoices, help and sign out.': '外觀、語言、發票 Face/Touch ID、協助及登出。',
-  'Invoices': '發票',
-  'See this order’s invoices. You’ll confirm with your password or Face/Touch ID first.': '查看此訂單的發票。需先以密碼或 Face/Touch ID 確認。',
-  'Estimated completion date': '預計完成日期',
-  'Tap ? to see how this date is worked out.': '點按「?」了解此日期如何計算。',
-  'Your cards': '你的卡片',
-  'Swipe the row of cards to browse, or tap View all to see every card with its grade.': '滑動卡片列瀏覽，或點按「查看全部」查看每張卡及其評級。',
-  'Grade Reveal': '評級揭曉',
-  'Open your grades one card at a time. On the pack, swipe across the light to tear it open.': '逐張揭曉你的評級。在卡包上沿著光芒滑動即可撕開。',
-  'Order status': '訂單狀態',
-  'Follow each step of grading here. The current step is highlighted.': '在此跟進每個評級步驟，目前的步驟會被標示。',
-  'See it up close': '近距離查看',
-  'Tap the card to view it full screen, then save or share it.': '點按卡片以全螢幕查看，並可儲存或分享。',
-  'Front, back or both': '正面、背面或兩面',
-  'Switch between the front, the back, or both sides side by side.': '在正面、背面或並排兩面之間切換。',
-  'Cert number': '證書編號',
-  'Tap the cert number to look this card up on the grading company’s website.': '點按證書編號，在評級公司網站查閱此卡。',
-  'Completed orders': '已完成訂單',
-  'Graded orders that are finished move here. The date shows when grading was completed. Tap an order to see its final grades and invoices.': '完成評級的訂單會移到這裡，日期顯示評級完成的時間。點按訂單查看最終評級及發票。',
-  'Ready for Pickup or Picked Up': '可取貨或已取貨',
-  'Use Status to show only orders waiting for you at the HobbyX Store, or ones you’ve already collected.': '使用「狀態」只顯示在 HobbyX 店舖等你取貨的訂單，或你已取回的訂單。',
-  'Ready for pickup': '可取貨',
-  'When you see this, your graded cards are waiting for you at the HobbyX Store in Mong Kok.': '看到此提示時，你的已評級卡片正在 HobbyX 旺角店等你取貨。',
-  'Find this guide anytime in Account → App Walkthrough': '可隨時在「帳戶 → 使用導覽」找到此指南',
-  'Swipe across the light': '沿著光芒滑動',
-  'Est. by': '預計完成',
-  'Your order is ready for Grade Reveal.': '你的訂單已可進行評級揭曉。',
-  'We\u2019re preparing your order. You\u2019ll receive an email and a push notification when your order is ready for pickup at HobbyX Store (MongKok).': '我們正在準備你的訂單。訂單可於 HobbyX 旺角店取貨時，你將收到電郵及推送通知。',
-  'Your submission is being researched so each item can be correctly identified on the BGS label.': '我們正在研究你的提交物品，以便在 BGS 標籤上正確識別每件物品。',
-  'Your submission is being researched so each item can be correctly identified on the CGC label.': '我們正在研究你的提交物品，以便在 CGC 標籤上正確識別每件物品。',
-  'Your submission is going through the authentication and grading process, and BGS labels are being printed and each eligible item sealed within a BGS holder.': '你的提交物品正在進行鑑定及評級，並正在列印 BGS 標籤及將合資格物品封裝於 BGS 保護殼內。',
-  'CGC labels are being printed and each eligible item is being sonically sealed within a CGC holder.': '正在列印 CGC 標籤，並將每件合資格物品以超聲波封裝於 CGC 保護殼內。',
   'Your submission is being researched so each item can be correctly identified on the PSA label.': '我們正在研究你的提交物品，以便在標籤上正確識別每件物品。',
   'Your submission is going through the authentication and grading process.': '你的提交物品正在進行鑑定及評級。',
   'PSA labels are being printed and each eligible item is being sonically sealed within a PSA holder.': 'PSA 標籤正在印製，每件符合資格的物品正被超聲波封入 PSA 保護殼。',
   'A final quality check is performed on every slab before it ships.': '每個封裝在寄出前都會進行最終品質檢查。',
   'Your grades are ready to be revealed.': '你的評級結果已可揭曉。',
+  'Your order is ready for Grade Reveal.': '你的訂單已可進行評級揭曉。',
+  'Picked Up': '已取貨',
+  'Your order has been picked up. Thanks for grading with HobbyX!': '你的訂單已取貨。感謝你選擇 HobbyX 評級！',
+  'Ready for Pickup at Mongkok Store': '可到旺角店取貨',
+  'Your invoice has been picked up.': '你的發票已取貨。',
+  '{{count}} remaining to collect at Mongkok Store': '尚有 {{count}} 張待取 · 旺角店',
+  '{{count}} invoices picked up. The rest is ready at Mongkok Store.': '{{count}} 張發票已取貨，其餘可到旺角店取。',
+  '1 invoice': '1 張發票',
+  '{{count}} invoices': '{{count}} 張發票',
+  'Invoice Collected': '發票已領取',
+  'Invoice H118204 for your order Super Express has been collected.': 'Super Express 訂單的發票 H118204 已領取。',
+  'Invoice H118205 for your order Super Express has been collected.': 'Super Express 訂單的發票 H118205 已領取。',
+  'Invoice H104882 for your order Regular has been collected.': 'Regular 訂單的發票 H104882 已領取。',
+  'Invoice H220001 for your order Value Plus has been collected.': 'Value Plus 訂單的發票 H220001 已領取。',
+  'Invoice H330001 for your order Regular has been collected.': 'Regular 訂單的發票 H330001 已領取。',
+  'Invoice H330002 for your order Regular has been collected.': 'Regular 訂單的發票 H330002 已領取。',
+  'Your invoice for Autograph Single — Rayquaza is ready for pickup.': 'Autograph Single — Rayquaza 的發票已可供取貨。',
+  'Your order Express Dual Invoice is ready for pickup.': 'Express Dual Invoice 訂單已可供取貨。',
+  '2 invoices picked up. The rest is ready at Mongkok Store.': '2 張發票已取貨，其餘可到旺角店取。',
+  'Express Dual Invoice': '特快雙發票訂單',
+  'No orders ready for pickup yet': '目前沒有可供取回的訂單',
+  'Graded cards ready for collection will appear here.': '已評級並可供領取的卡牌會在此顯示。',
+  'System': '系統',
   'Your order has been completed. You’ll receive an email when cards are ready for pickup at HobbyX Store.': '你的訂單已完成。當卡牌可於 HobbyX 門市取貨時，你將收到電子郵件通知。',
   'Your order is complete and on its way to you.': '你的訂單已完成，正在寄送途中。',
   'Login successful': '登入成功',
-  'Your submission is in transit and has not been processed yet.': '您的提交正在運送中，尚未處理。',
-  'Your submission has arrived at {g} but hasn\u2019t been processed yet.': '您的提交已送達 {g}，但尚未處理。',
-  'Your submission has been submitted to CGC HK and hasn\u2019t been processed yet.': '您的提交已送交 CGC 香港，但尚未處理。',
-  'Your submission is in transit to CGC USA and has not been processed yet.': '您的提交正運往 CGC 美國，尚未處理。',
   'Details unavailable': '詳情暫不可用',
+  'Your submission has arrived at PSA but hasn\'t been processed yet.': '您的送評物品已抵達 PSA，但尚未開始處理。',
+  'Your submission is in transit and has not been processed yet.': '您的送評物品正在運送中，尚未開始處理。',
+  'This device doesn\'t support biometrics.': '此裝置不支援生物認證。',
+  'Set up biometrics in your device settings first.': '請先在裝置設定中設定生物認證。',
+  'Shipping': '運送中',
+  'We apologize for the delay with your order; PSA is working on it. Thank you for your patience.': '就您的訂單延誤，我們深感抱歉；PSA 正在處理中。感謝您的耐心等候。',
+  'Inbound Shipment': '運送中的送評',
   'Mark all read': '全部標為已讀',
   'Delete': '刪除',
   'Estimated Completion Date': '預計完成日期',
   'Completion date': '完成日期',
   'Est. completion': '預計完成',
-  'Estimated completion': '預計完成',
+  'Est. Completion': '預計完成',
   'graded': '已評級',
   'Grading progress': '評級進度',
   'Estimated\nCompletion Date': '預計\n完成日期',
@@ -1804,7 +1393,8 @@ const ZH = {
   'Now grading': '正在評級',
   'Regular Order moved to Grading.': '標準訂單已進入評級階段。',
   'Order shipped': '訂單已寄出',
-  'Super Express Order is on the way.': '特快訂單正在寄送途中。',
+  'Ready for Pickup': '可供取貨',
+  'Your order Super Express Order is ready for pickup.': '你的 Super Express Order 訂單已可供取貨。',
   'Order arrived': '訂單已到達',
   'Walk Through Crossover arrived at the facility.': 'Walk Through Crossover 已送達評級中心。',
   '2h ago': '2 小時前',
@@ -1814,7 +1404,39 @@ const ZH = {
   // —— auth UX: validation / password / phone ——
   'Demo login': '示範登入',
   'Only numbers are allowed.': '只允許輸入數字。',
+  'Incorrect email or password. Please try again.': '電郵或密碼不正確，請再試一次。',
+  'NOT GRADED': '未評級',
   'No internet connection. Check your network and try again.': '沒有網絡連線。請檢查你的網絡後再試一次。',
+  'Back to Login': '返回登入',
+  'Account scheduled for deletion': '帳戶已安排刪除',
+  'Your account is in a 30-day grace period. After that, your profile and personal data will be permanently removed.': '你的帳戶處於 30 天寬限期。之後，你的個人資料及相關資料將被永久刪除。',
+  'Scheduled for {{date}} ({{days}} days remaining).': '已安排於 {{date}} 刪除（尚餘 {{days}} 天）。',
+  'A reactivation link was also sent to': '重新啟用連結亦已傳送至',
+  'Reactivate account': '重新啟用帳戶',
+  'Enable motion effects?': '啟用動態效果？',
+  "HobbyX uses your device's motion sensors (Physical activity) to add a 3D tilt and shine effect when your graded cards are revealed. No activity data is recorded or shared. You can skip this and still reveal your cards.": 'HobbyX 會使用你裝置的動態感應器（體能活動）在評級揭曉時加入 3D 傾斜及光澤效果。不會記錄或分享任何活動數據。你仍可跳過此步驟並繼續揭曉卡牌。',
+  'Allow motion': '允許動態效果',
+  'Not now': '暫不',
+  'Verification email sent.': '已傳送驗證電郵。',
+  'Resend available in {{time}}': '{{time}} 後可重新傳送',
+  'resend verification email': '重新傳送驗證電郵',
+  'Account pending approval': '帳戶待審批',
+  'Account could not be activated': '帳戶無法啟用',
+  "Your account is waiting for approval. We'll email you when it's ready.": '你的帳戶正在等待審批。準備就緒後我們會電郵通知你。',
+  'Your account could not be activated.': '你的帳戶無法啟用。',
+  'Check your email and tap the activation link before signing in.': '請查看電郵並在登入前點按啟用連結。',
+  'View fullscreen': '全螢幕查看',
+  'Save': '儲存',
+  'Share': '分享',
+  'Saved to Photos': '已儲存至相片',
+  'Shared': '已分享',
+  "Couldn't save image. Please try again.": '無法儲存圖片，請再試一次。',
+  "Couldn't share image. Please try again.": '無法分享圖片，請再試一次。',
+  'No image available': '沒有可用的圖片',
+  'Unverified': '未驗證',
+  'Account deletion has been cancelled.': '帳戶刪除已取消。',
+  'Demo': '示範',
+  'Close': '關閉',
   'Passwords match': '密碼相符',
   'Password strength': '密碼強度',
   'Weak': '弱',
@@ -1915,6 +1537,21 @@ const ZH = {
   'Final legal text will be supplied by HobbyX and Volk Innovatives before launch — covering how grading order data, account details and contact information are collected, stored and used.': '最終法律條文將由 HobbyX 及 Volk Innovatives 於推出前提供，內容涵蓋評級訂單資料、帳戶詳情及聯絡資訊如何被收集、儲存及使用。',
   'This screen exists so the link target is wired and reviewable in the prototype.': '此畫面用於連結原型中的目標頁面，方便檢視。',
   // —— register verification ——
+  'Contact Us': '聯絡我們',
+  'Sign out?': '登出？',
+  "You'll need to log in again to access your account.": '你需要重新登入才能存取你的帳戶。',
+  "You've reached the end of your grading orders.": '你已瀏覽所有評級訂單。',
+  "You've reached the end of your notifications.": '你已瀏覽所有通知。',
+  'Check your email': '查看你的電郵',
+  'If an account matches': '如有符合的帳戶',
+  ", we've sent a link to verify your email.": '，我們已發送連結以驗證你的電郵。',
+  'Note:': '備註：',
+  'Scan image provided by PSA. Any minor scratches are likely light reflections on the outer holder; please refer to the final grade for actual card condition.': '掃描影像由 PSA 提供。輕微刮痕可能是外層保護殼上的反光；請以最終評級為準。',
+  'Both': '雙面',
+  'Swipe to tear': '滑動撕開',
+  'Swipe across the light': '在光線上滑動',
+  'Cookie Policy': 'Cookie 政策',
+  'Account info': '帳戶資料',
   'Verify your email': '驗證你的電郵',
   'We’ve sent a verification link to': '我們已傳送驗證連結至',
   'Please check your inbox and click the link to activate your account.': '請查看你的收件匣，並點擊連結以啟用你的帳戶。',
@@ -1923,7 +1560,257 @@ const ZH = {
   'Go to Login': '前往登入',
   // —— login errors ——
   'We couldn’t find an account with that email address.': '找不到使用此電郵地址的帳戶。',
-  'Incorrect password. Please try again.': '密碼不正確。請再試一次。'
+  'Incorrect password. Please try again.': '密碼不正確。請再試一次。',
+  // —— invoices: auth gate + biometrics ——
+  'Invoices': '發票',
+  'Invoice': '發票',
+  'Store invoice numbers for your items': '您物品對應的門店發票號碼',
+  'Biometrics for Invoices': '發票生物認證',
+  'Use {{method}} to unlock invoice numbers': '使用{{method}}解鎖發票號碼',
+  'Enter your account password to continue.': '請輸入你的帳戶密碼以繼續。',
+  'Use Face ID': '使用 Face ID',
+  'Use {{method}}': '使用{{method}}',
+  'Enable Face ID for invoices': '為發票啟用 Face ID',
+  'Enable {{method}} for invoices': '為發票啟用{{method}}',
+  "Face ID didn't match. Try again.": 'Face ID 不符，請再試一次。',
+  '{{method}} didn\'t match. Try again.': '{{method}}不符，請再試一次。',
+  'Incorrect password. Try again.': '密碼不正確，請再試一次。',
+  'Scanning…': '正在掃描⋯',
+  'Verified': '已驗證',
+  'Verify to view invoices': '驗證以查看發票',
+  'Biometrics are enabled for invoices. You can turn this off anytime in Account → Biometrics for Invoices.': '發票已啟用生物認證。你可隨時於「帳戶 → 發票生物認證」關閉。',
+  'Tip: enable {{method}} for invoices in Account → Biometrics for Invoices, so you can skip typing your password.': '提示：於「帳戶 → 發票生物認證」啟用{{method}}，即可免除輸入密碼。',
+  '{{method}} isn\'t available on this device. Continue with your password.': '此裝置無法使用{{method}}，請使用密碼繼續。',
+  'Use your account password to continue.': '請使用你的帳戶密碼繼續。',
+  'Fingerprint': '指紋',
+  'Ready for pickup': '待取貨',
+  'Picked up': '已取貨',
+  'Pickup Ready': '可取貨',
+  'Partially picked up': '部分已取貨',
+  'Invoice numbers are not available yet.': '發票號碼尚未分配。',
+  'Pickup date': '取貨日期',
+  'Some invoices were picked up. The rest is ready at Mongkok Store.': '部分發票已取貨，其餘可到旺角店取。',
+  'All invoices for this order have been picked up.': '此訂單所有發票均已取貨。',
+  // legacy aliases kept for older prototype strings
+  'Use Face/Touch ID': '使用 Face ID',
+  'Face/Touch ID didn\'t match. Try again.': 'Face ID 不符，請再試一次。',
+  'Scanning your face…': '正在掃描⋯',
+  'Face recognized': '已驗證',
+  'Face not recognized': 'Face ID 不符，請再試一次。',
+  'Tip: enable Face/Touch ID for invoices in Account → Biometrics for Invoices, so you can skip typing your password.': '提示：於「帳戶 → 發票生物認證」啟用 Face ID，即可免除輸入密碼。',
+  // —— added: full country list + remaining UI strings ——
+  'Macau': '澳門',
+  'Afghanistan': '阿富汗',
+  'Albania': '阿爾巴尼亞',
+  'Algeria': '阿爾及利亞',
+  'Andorra': '安道爾',
+  'Angola': '安哥拉',
+  'Antigua and Barbuda': '安提瓜和巴布達',
+  'Argentina': '阿根廷',
+  'Armenia': '亞美尼亞',
+  'Austria': '奧地利',
+  'Azerbaijan': '阿塞拜疆',
+  'Bahamas': '巴哈馬',
+  'Bahrain': '巴林',
+  'Bangladesh': '孟加拉國',
+  'Barbados': '巴巴多斯',
+  'Belarus': '白俄羅斯',
+  'Belgium': '比利時',
+  'Belize': '伯利茲',
+  'Benin': '貝寧',
+  'Bhutan': '不丹',
+  'Bolivia': '玻利維亞',
+  'Bosnia and Herzegovina': '波黑',
+  'Botswana': '博茨瓦納',
+  'Brazil': '巴西',
+  'Brunei': '文萊',
+  'Bulgaria': '保加利亞',
+  'Burkina Faso': '布基納法索',
+  'Burundi': '布隆迪',
+  'Cambodia': '柬埔寨',
+  'Cameroon': '喀麥隆',
+  'Cape Verde': '佛得角',
+  'Central African Republic': '中非',
+  'Chad': '乍得',
+  'Chile': '智利',
+  'Colombia': '哥倫比亞',
+  'Comoros': '科摩羅',
+  'Congo': '剛果（布）',
+  'Congo (DRC)': '剛果（金）',
+  'Costa Rica': '哥斯達黎加',
+  'Côte d’Ivoire': '科特迪瓦',
+  'Croatia': '克羅地亞',
+  'Cuba': '古巴',
+  'Cyprus': '塞浦路斯',
+  'Czechia': '捷克',
+  'Denmark': '丹麥',
+  'Djibouti': '吉布提',
+  'Dominica': '多米尼克',
+  'Dominican Republic': '多米尼加',
+  'Ecuador': '厄瓜多爾',
+  'Egypt': '埃及',
+  'El Salvador': '薩爾瓦多',
+  'Equatorial Guinea': '赤道幾內亞',
+  'Eritrea': '厄立特里亞',
+  'Estonia': '愛沙尼亞',
+  'Eswatini': '斯威士蘭',
+  'Ethiopia': '埃塞俄比亞',
+  'Fiji': '斐濟',
+  'Finland': '芬蘭',
+  'Gabon': '加蓬',
+  'Gambia': '岡比亞',
+  'Georgia': '格魯吉亞',
+  'Ghana': '加納',
+  'Greece': '希臘',
+  'Grenada': '格林納達',
+  'Guatemala': '危地馬拉',
+  'Guinea': '幾內亞',
+  'Guinea-Bissau': '幾內亞比紹',
+  'Guyana': '圭亞那',
+  'Haiti': '海地',
+  'Honduras': '洪都拉斯',
+  'Hungary': '匈牙利',
+  'Iceland': '冰島',
+  'Indonesia': '印尼',
+  'Iran': '伊朗',
+  'Iraq': '伊拉克',
+  'Ireland': '愛爾蘭',
+  'Israel': '以色列',
+  'Italy': '意大利',
+  'Jamaica': '牙買加',
+  'Jordan': '約旦',
+  'Kazakhstan': '哈薩克斯坦',
+  'Kenya': '肯尼亞',
+  'Kiribati': '基里巴斯',
+  'Kuwait': '科威特',
+  'Kyrgyzstan': '吉爾吉斯斯坦',
+  'Laos': '老撾',
+  'Latvia': '拉脱維亞',
+  'Lebanon': '黎巴嫩',
+  'Lesotho': '萊索托',
+  'Liberia': '利比里亞',
+  'Libya': '利比亞',
+  'Liechtenstein': '列支敦士登',
+  'Lithuania': '立陶宛',
+  'Luxembourg': '盧森堡',
+  'Madagascar': '馬達加斯加',
+  'Malawi': '馬拉維',
+  'Maldives': '馬爾代夫',
+  'Mali': '馬裏',
+  'Malta': '馬耳他',
+  'Marshall Islands': '馬紹爾羣島',
+  'Mauritania': '毛里塔尼亞',
+  'Mauritius': '毛里求斯',
+  'Mexico': '墨西哥',
+  'Micronesia': '密克羅尼西亞聯邦',
+  'Moldova': '摩爾多瓦',
+  'Monaco': '摩納哥',
+  'Mongolia': '蒙古',
+  'Montenegro': '黑山',
+  'Morocco': '摩洛哥',
+  'Mozambique': '莫桑比克',
+  'Myanmar': '緬甸',
+  'Namibia': '納米比亞',
+  'Nauru': '瑙魯',
+  'Nepal': '尼泊爾',
+  'Netherlands': '荷蘭',
+  'New Zealand': '新西蘭',
+  'Nicaragua': '尼加拉瓜',
+  'Niger': '尼日爾',
+  'Nigeria': '尼日利亞',
+  'North Macedonia': '北馬其頓',
+  'Norway': '挪威',
+  'Oman': '阿曼',
+  'Pakistan': '巴基斯坦',
+  'Palau': '帕勞',
+  'Palestine': '巴勒斯坦',
+  'Panama': '巴拿馬',
+  'Papua New Guinea': '巴布亞新幾內亞',
+  'Paraguay': '巴拉圭',
+  'Peru': '秘魯',
+  'Philippines': '菲律賓',
+  'Poland': '波蘭',
+  'Portugal': '葡萄牙',
+  'Qatar': '卡塔爾',
+  'Romania': '羅馬尼亞',
+  'Russia': '俄羅斯',
+  'Rwanda': '盧旺達',
+  'Saint Kitts and Nevis': '聖基茨和尼維斯',
+  'Saint Lucia': '聖盧西亞',
+  'Saint Vincent and the Grenadines': '聖文森特和格林納丁斯',
+  'Samoa': '薩摩亞',
+  'San Marino': '聖馬力諾',
+  'São Tomé and Príncipe': '聖多美和普林西比',
+  'Saudi Arabia': '沙特阿拉伯',
+  'Senegal': '塞內加爾',
+  'Serbia': '塞爾維亞',
+  'Seychelles': '塞舌爾',
+  'Sierra Leone': '塞拉利昂',
+  'Slovakia': '斯洛伐克',
+  'Slovenia': '斯洛文尼亞',
+  'Solomon Islands': '所羅門羣島',
+  'Somalia': '索馬里',
+  'South Africa': '南非',
+  'South Sudan': '南蘇丹',
+  'Spain': '西班牙',
+  'Sri Lanka': '斯里蘭卡',
+  'Sudan': '蘇丹',
+  'Suriname': '蘇里南',
+  'Sweden': '瑞典',
+  'Switzerland': '瑞士',
+  'Syria': '敍利亞',
+  'Tajikistan': '塔吉克斯坦',
+  'Tanzania': '坦桑尼亞',
+  'Thailand': '泰國',
+  'Timor-Leste': '東帝汶',
+  'Togo': '多哥',
+  'Tonga': '湯加',
+  'Trinidad and Tobago': '特立尼達和多巴哥',
+  'Tunisia': '突尼斯',
+  'Turkey': '土耳其',
+  'Turkmenistan': '土庫曼斯坦',
+  'Tuvalu': '圖瓦盧',
+  'Uganda': '烏干達',
+  'Ukraine': '烏克蘭',
+  'Uruguay': '烏拉圭',
+  'Uzbekistan': '烏茲別克斯坦',
+  'Vanuatu': '瓦努阿圖',
+  'Vatican City': '梵蒂岡',
+  'Venezuela': '委內瑞拉',
+  'Vietnam': '越南',
+  'Yemen': '也門',
+  'Zambia': '贊比亞',
+  'Zimbabwe': '津巴布韋',
+  'Search country or code': '搜尋國家或代碼',
+  'No countries found': '找不到國家',
+  'Clear all filters': '清除所有篩選',
+  'Get your cards graded': '為你的卡牌評級',
+  'Opens the HobbyX website in your browser': '在你的瀏覽器中開啟 HobbyX 網站',
+  'Your items are currently being reviewed and will appear here soon.': '你的物品正在審核中，稍後將在此顯示。',
+  'View all grades now?': '立即查看所有評級？',
+  'We’ll take you straight to the full list with every grade shown. You can always start the grade reveal later whenever you like.': '我們會帶你直接前往顯示所有評級的完整清單。你隨時可以稍後再開始評級揭曉。',
+  'Cancel': '取消',
+  'Card Grade': '卡牌評級',
+  'Autograph': '簽名',
+  'Grader Notes': '評級師備註',
+  'card': '張卡牌',
+  'cards': '張卡牌',
+  'revealed': '已揭曉',
+  'Contact Us': '聯絡我們',
+  'All Rights Reserved': '版權所有',
+  'Leaving HobbyX': '正在離開 HobbyX',
+  'You’ll open the': '你將開啟',
+  'page on': '頁面，網址為',
+  'in your browser.': '（在你的瀏覽器中）。',
+  'Continue': '繼續',
+  'Shipping Policy': '送貨政策',
+  'Terms & Policies': '條款及政策',
+  'Remove Account': '移除帳戶',
+  'Delete Account': '刪除帳戶',
+  'Newest': '最新',
+  'Oldest': '最舊',
+  'Not graded': '未評級',
+  'This card was not graded.': '此卡牌未獲評級。',
 };
 const langSubs = new Set();
 if (typeof window.__lang === 'undefined') {
@@ -1942,68 +1829,7 @@ function setLang(l) {
 }
 /* Traditional → Simplified character map — covers every Chinese character used in ZH.
    Characters identical in both scripts are omitted (left unchanged). */
-
-Object.assign(ZH, {
-  'Soon': '即將推出',
-  'Coming soon': '即將推出',
-  'Pending': '待定',
-  'Card Grade': '卡片評級',
-  'Grades will be shown once they are ready.': '評級完成後將顯示於此。',
-  'Grades and images will be shown once they are ready.': '評級及圖片完成後將顯示於此。',
-  'All graders': '全部評級公司',
-  'Filters': '篩選',
-  'Reset': '重設',
-  'Sort by': '排序方式',
-  'Show 1 order': '顯示 1 張訂單',
-  'Show': '顯示',
-  'orders': '張訂單',
-  'Shipping': '運送中',
-  'Submitted to CGC HK': '已提交至 CGC 香港',
-  'In transit to CGC USA': '運送至 CGC 美國中',
-  'In Processing': '處理中',
-  'Grading & Assembly': '評級及封裝',
-  'Pickup Ready': '可取貨',
-  'Picked Up': '已取貨',
-  'Your submission is on its way to BGS.': '你的送評已在寄往 BGS 的途中。',
-  'Your submission has arrived at BGS.': '你的送評已抵達 BGS。',
-  'BGS is processing your submission.': 'BGS 正在處理你的送評。',
-  'Your cards are being graded and assembled.': '你的卡片正在評級及封裝。',
-  'Your BGS grades are ready.': '你的 BGS 評級已完成。',
-  'Ready for pickup at HobbyX Store.': '可於 HobbyX 門市取貨。',
-  'Your submission is on its way to CGC.': '你的送評已在寄往 CGC 的途中。',
-  'Your submission has been submitted to CGC Hong Kong.': '你的送評已提交至 CGC 香港。',
-  'Your submission is in transit to CGC USA.': '你的送評正運送至 CGC 美國。',
-  'CGC has received your submission.': 'CGC 已收到你的送評。',
-  'CGC is verifying and preparing your cards for grading.': 'CGC 正在核對並準備你的卡片進行評級。',
-  'Your cards are being graded by CGC.': '你的卡片正由 CGC 評級。',
-  'Your cards are being sealed in CGC holders.': '你的卡片正被封入 CGC 卡盒。',
-  'CGC has finished grading. Your cards are being prepared to ship to HobbyX.': 'CGC 已完成評級，卡片正準備寄往 HobbyX。',
-  'Your CGC grades are ready.': '你的 CGC 評級已完成。',
-  'Details open once your order is processing.': '訂單開始處理後即可查看詳情。',
-  'Grading company': '評級公司',
-  'All': '全部',
-  'Invoice': '發票',
-  'Submission': '送評單',
-  'Overall': '總評',
-  'Centering': '居中',
-  'Corners': '邊角',
-  'Edges': '邊緣',
-  'Surface': '表面',
-  'Autograph': '簽名',
-  'Cert #': '證書編號',
-  'Description': '描述',
-  'Population': '人口數',
-  'View cert': '查看證書',
-  'Grades appear once your order reaches Grades Ready.': '訂單到達「評級完成」後會顯示評級。',
-  'Not graded as a card. No grade or image for this item.': '此項目並非卡片評級，沒有評級或圖片。',
-  'The reveal is available once this order reaches Completing and card images are ready.': '訂單到達「完成中」且卡片圖片準備好後，即可進行揭曉。',
-  'Your BGS grades for BGS Express Batch are ready.': '你的 BGS Express Batch 的 BGS 評級已完成。',
-  'Your CGC grades for CGC Express Batch are ready.': '你的 CGC Express Batch 的 CGC 評級已完成。',
-  'Your CGC submission is on its way to CGC USA.': '你的 CGC 送評正運送至 CGC 美國。',
-  'Your BGS submission is on its way to BGS.': '你的 BGS 送評已在寄往 BGS 的途中。',
-  'Estimated completion date is calculated based your service level and its turnaround time in number of business days. The date will calculate once your order is entered into the grading company’s system and is not guaranteed.': '預計完成日期按你的服務級別及其工作日處理時間計算。訂單進入評級公司系統後才會計算日期，且不作保證。'
-});
-const T2S_PAIRS = '\u4e9e\u4e9a\u4e26\u5e76\u4f86\u6765\u5011\u4eec\u500b\u4e2a\u5099\u5907\u50b3\u4f20\u50c5\u4ec5\u50f9\u4ef7\u5132\u50a8\u5169\u4e24\u518a\u518c\u5225\u522b\u522a\u5220\u5247\u5219\u52d5\u52a8\u52d9\u52a1\u5354\u534f\u53c3\u53c2\u54e1\u5458\u55ae\u5355\u5617\u5c1d\u570b\u56fd\u5716\u56fe\u5834\u573a\u5922\u68a6\u5bf6\u5b9d\u5c07\u5c06\u5c0b\u5bfb\u5e33\u8d26\u5eab\u5e93\u5f35\u5f20\u5f37\u5f3a\u5f8c\u540e\u614b\u6001\u6232\u620f\u6236\u6237\u64c7\u62e9\u64ca\u51fb\u64da\u636e\u6578\u6570\u65bc\u4e8e\u6642\u65f6\u66ab\u6682\u66c9\u6653\u6703\u4f1a\u689d\u6761\u696d\u4e1a\u6a19\u6807\u6aa2\u68c0\u6bbc\u58f3\u6c7a\u51b3\u6c92\u6ca1\u6dfa\u6d45\u6e96\u51c6\u7063\u6e7e\u70ba\u4e3a\u7121\u65e0\u71df\u8425\u72c0\u72b6\u7372\u83b7\u73fe\u73b0\u756b\u753b\u7576\u5f53\u767c\u53d1\u76e1\u5c3d\u78ba\u786e\u78bc\u7801\u7a31\u79f0\u7a4d\u79ef\u7bc4\u8303\u7be9\u7b5b\u7c3d\u7b7e\u7c43\u7bee\u7c64\u7b7e\u7d1a\u7ea7\u7d30\u7ec6\u7d42\u7ec8\u7d50\u7ed3\u7d61\u7edc\u7d71\u7edf\u7d93\u7ecf\u7db2\u7f51\u7dda\u7ebf\u7de8\u7f16\u806f\u8054\u8072\u58f0\u8207\u4e0e\u820a\u65e7\u84cb\u76d6\u8655\u5904\u865f\u53f7\u88dd\u88c5\u88fd\u5236\u8996\u89c6\u89c0\u89c2\u89f8\u89e6\u8a02\u8ba2\u8a08\u8ba1\u8a0a\u8baf\u8a18\u8bb0\u8a2d\u8bbe\u8a31\u8bb8\u8a3b\u6ce8\u8a55\u8bc4\u8a5e\u8bcd\u8a66\u8bd5\u8a71\u8bdd\u8a73\u8be6\u8a8d\u8ba4\u8a9e\u8bed\u8acb\u8bf7\u8b49\u8bc1\u8b58\u8bc6\u8b77\u62a4\u8b80\u8bfb\u8b8a\u53d8\u8ca8\u8d27\u8cc7\u8d44\u8cca\u8d3c\u8cea\u8d28\u8e64\u8e2a\u8f15\u8f7b\u8f38\u8f93\u8f49\u8f6c\u9023\u8fde\u9032\u8fdb\u904a\u6e38\u9054\u8fbe\u9078\u9009\u90f5\u90ae\u9280\u94f6\u9451\u9274\u9577\u957f\u9580\u95e8\u958b\u5f00\u9593\u95f4\u95b1\u9605\u95dc\u5173\u968e\u9636\u96aa\u9669\u96b1\u9690\u96e2\u79bb\u96fb\u7535\u97d3\u97e9\u9801\u9875\u9805\u9879\u9810\u9884\u985e\u7c7b\u986f\u663e\u99ac\u9a6c\u9a57\u9a8c\u9b25\u6597\u9ede\u70b9\u5553\u542f\u5167\u5185\u904b\u8fd0\u7e3d\u603b\u908a\u8fb9\u7de3\u7f18\u5c0d\u5bf9\u66f8\u4e66';
+const T2S_PAIRS = '\u4e9e\u4e9a\u4e26\u5e76\u4f86\u6765\u5011\u4eec\u500b\u4e2a\u5099\u5907\u50b3\u4f20\u50c5\u4ec5\u50f9\u4ef7\u5132\u50a8\u5169\u4e24\u518a\u518c\u5225\u522b\u522a\u5220\u5247\u5219\u52d5\u52a8\u52d9\u52a1\u5354\u534f\u53c3\u53c2\u54e1\u5458\u55ae\u5355\u5617\u5c1d\u570b\u56fd\u5716\u56fe\u5834\u573a\u5922\u68a6\u5bf6\u5b9d\u5c07\u5c06\u5c0b\u5bfb\u5e33\u8d26\u5eab\u5e93\u5f35\u5f20\u5f37\u5f3a\u5f8c\u540e\u614b\u6001\u6232\u620f\u6236\u6237\u64c7\u62e9\u64ca\u51fb\u64da\u636e\u6578\u6570\u65bc\u4e8e\u6642\u65f6\u66ab\u6682\u66c9\u6653\u6703\u4f1a\u689d\u6761\u696d\u4e1a\u6a19\u6807\u6aa2\u68c0\u6bbc\u58f3\u6c7a\u51b3\u6c92\u6ca1\u6dfa\u6d45\u6e96\u51c6\u7063\u6e7e\u70ba\u4e3a\u7121\u65e0\u71df\u8425\u72c0\u72b6\u7372\u83b7\u73fe\u73b0\u756b\u753b\u7576\u5f53\u767c\u53d1\u76e1\u5c3d\u78ba\u786e\u78bc\u7801\u7a31\u79f0\u7a4d\u79ef\u7bc4\u8303\u7be9\u7b5b\u7c3d\u7b7e\u7c43\u7bee\u7c64\u7b7e\u7d1a\u7ea7\u7d30\u7ec6\u7d42\u7ec8\u7d50\u7ed3\u7d61\u7edc\u7d71\u7edf\u7d93\u7ecf\u7db2\u7f51\u7dda\u7ebf\u7de8\u7f16\u806f\u8054\u8072\u58f0\u8207\u4e0e\u820a\u65e7\u84cb\u76d6\u8655\u5904\u865f\u53f7\u88dd\u88c5\u88fd\u5236\u8996\u89c6\u89c0\u89c2\u89f8\u89e6\u8a02\u8ba2\u8a08\u8ba1\u8a0a\u8baf\u8a18\u8bb0\u8a2d\u8bbe\u8a31\u8bb8\u8a3b\u6ce8\u8a55\u8bc4\u8a5e\u8bcd\u8a66\u8bd5\u8a71\u8bdd\u8a73\u8be6\u8a8d\u8ba4\u8a9e\u8bed\u8acb\u8bf7\u8b49\u8bc1\u8b58\u8bc6\u8b77\u62a4\u8b80\u8bfb\u8b8a\u53d8\u8ca8\u8d27\u8cc7\u8d44\u8cca\u8d3c\u8cea\u8d28\u8e64\u8e2a\u8f15\u8f7b\u8f38\u8f93\u8f49\u8f6c\u9023\u8fde\u9032\u8fdb\u904a\u6e38\u9054\u8fbe\u9078\u9009\u90f5\u90ae\u9280\u94f6\u9451\u9274\u9577\u957f\u9580\u95e8\u958b\u5f00\u9593\u95f4\u95b1\u9605\u95dc\u5173\u968e\u9636\u96aa\u9669\u96b1\u9690\u96e2\u79bb\u96fb\u7535\u97d3\u97e9\u9801\u9875\u9805\u9879\u9810\u9884\u985e\u7c7b\u986f\u663e\u99ac\u9a6c\u9a57\u9a8c\u9b25\u6597\u9ede\u70b9\u5553\u542f\u5167\u5185\u555f\u542f\u5fa9\u590d\u7a05\u7a0e\u9304\u5f55\u5ee3\u5e7f\u9808\u987b\u723e\u5c14\u5967\u5965\u7f85\u7f57\u8332\u5179\u8c9d\u8d1d\u5be7\u5b81\u7dad\u7ef4\u7d0d\u7eb3\u840a\u83b1\u9ea5\u9ea6\u502b\u4f26\u525b\u521a\u85a9\u8428\u5e7e\u51e0\u611b\u7231\u862d\u5170\u6fdf\u6d4e\u5ca1\u5188\u9b6f\u9c81\u81d8\u814a\u7d39\u7ecd\u5cf6\u5c9b\u8cb7\u4e70\u7d04\u7ea6\u64be\u631d\u76e7\u5362\u88cf\u91cc\u7fa3\u7fa4\u7dec\u7f05\u9813\u987f\u52de\u52b3\u8cd3\u5bbe\u8056\u5723\u8afe\u8bfa\u8607\u82cf\u654d\u53d9\u6771\u4e1c\u6e6f\u6c64\u70cf\u4e4c\u8d0a\u8d5e\u97cb\u97e6\u700f\u6d4f\u89bd\u89c8\u5be9\u5ba1\u5e36\u5e26\u96a8\u968f\u5e2b\u5e08\u6b0a\u6743\u7e7c\u7ee7\u7e8c\u7eed\u6383\u626b\u9589\u95ed\u8b1d\u8c22';
 const T2S = {};
 for (let i = 0; i < T2S_PAIRS.length; i += 2) {
   T2S[T2S_PAIRS[i]] = T2S_PAIRS[i + 1];
@@ -2016,6 +1842,111 @@ function tx(s) {
   if (!l || l === 'en' || s == null) return s;
   const t = ZH[s] || s; // Traditional (or English passthrough)
   return isSimp(l) ? t.replace(/[\u3400-\u9fff]/g, c => T2S[c] || c) : t;
+}
+function txVars(s, vars) {
+  let out = tx(s);
+  if (!vars) return out;
+  Object.keys(vars).forEach((key) => {
+    out = out.split('{{' + key + '}}').join(vars[key]);
+  });
+  return out;
+}
+function getInvoicePickupSummary(invoices) {
+  const list = (invoices || []).filter((iv) => iv && iv.inv);
+  return {
+    total: list.length,
+    pickedUp: list.filter((iv) => iv.pickedUp).length
+  };
+}
+function shouldShowInvoiceRowStatus(order) {
+  if (!order) return false;
+  if (order.partialPickup) return true;
+  return order.status === 'complete' || order.status === 'pickedUp';
+}
+function isFullyPickedUp(order) {
+  if (!order || order.partialPickup) return false;
+  return order.status === 'pickedUp' || order.allInvoicesPickedUp;
+}
+function getDetailStepperPipeline(order) {
+  const base = PIPELINE.slice(0, -1);
+  if (order.partialPickup) {
+    return [...base, PARTIAL_PICKUP_STEP];
+  }
+  if (isFullyPickedUp(order)) {
+    return PIPELINE;
+  }
+  return base;
+}
+function resolveDetailStepIndex(order) {
+  const pipeline = getDetailStepperPipeline(order);
+  if (order.partialPickup || isFullyPickedUp(order)) {
+    return pipeline.length - 1;
+  }
+  const idx = STEP_INDEX[order.status];
+  if (idx == null) return 0;
+  return Math.min(idx, pipeline.length - 1);
+}
+function getLatestPickupDate(order) {
+  const dates = (order.invoices || []).filter((iv) => iv.pickedUp && iv.pickupDate).map((iv) => iv.pickupDate);
+  if (order.dates && order.dates.pickedUp) {
+    dates.push(order.dates.pickedUp);
+  }
+  return dates.length ? dates[dates.length - 1] : null;
+}
+function getDetailStepDate(order, step, stepIndex, currentIndex) {
+  if (stepIndex > currentIndex) return null;
+  if (step.key === 'arrived') return order.dates && order.dates.arrived || null;
+  if (step.key === 'completing') return order.dates && order.dates.completing || null;
+  if (step.key === 'pickedUp') {
+    if (order.partialPickup) return null;
+    return order.dates && order.dates.pickedUp || getLatestPickupDate(order);
+  }
+  return null;
+}
+function gradingStatusMessage(order) {
+  const {
+    total,
+    pickedUp
+  } = getInvoicePickupSummary(order.invoices);
+  if (order.partialPickup) {
+    return txVars('{{count}} remaining to collect at Mongkok Store', {
+      count: total - pickedUp
+    });
+  }
+  if (isFullyPickedUp(order) || order.status === 'pickedUp') {
+    if (total === 1) {
+      return tx('Your invoice has been picked up.');
+    }
+    return tx('All invoices for this order have been picked up.');
+  }
+  return tx('Ready for Pickup at Mongkok Store');
+}
+function invoiceSummaryLabel(count) {
+  if (count === 1) return tx('1 invoice');
+  return txVars('{{count}} invoices', {
+    count: count
+  });
+}
+function invoiceEntryTitle(count) {
+  return count === 1 ? tx('Invoice') : tx('Invoices');
+}
+function readBioInvoicesPref() {
+  try {
+    return localStorage.getItem('hobbyx_bio_invoices') === '1';
+  } catch (e) {
+    return false;
+  }
+}
+function writeBioInvoicesPref(enabled) {
+  try {
+    localStorage.setItem('hobbyx_bio_invoices', enabled ? '1' : '0');
+  } catch (e) {}
+}
+function bioMethodLabel() {
+  const ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) return tx('Fingerprint');
+  if (/iPhone|iPad|iPod/i.test(ua)) return tx('Face ID');
+  return tx('Fingerprint');
 }
 function useLang() {
   const [, force] = useI18nState(0);
@@ -2038,33 +1969,18 @@ function LangToggle({
   className = ''
 }) {
   const [lang, set] = useLang();
-  const val = normLang(lang);
-  return /*#__PURE__*/React.createElement("div", {
-    className: 'inline-flex items-center ' + className
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "relative inline-flex items-center"
-  }, /*#__PURE__*/React.createElement("select", {
-    value: val,
-    onChange: e => set(e.target.value),
-    "aria-label": "Language",
-    style: {
-      minWidth: '7rem'
-    },
-    className: "max-w-[140px] cursor-pointer appearance-none rounded-full border border-border bg-card py-1 pl-3 pr-7 text-xs font-bold text-foreground transition-colors hover:bg-accent focus:border-ring focus:outline-none"
-  }, LANGS.map(([k, l]) => /*#__PURE__*/React.createElement("option", {
-    key: k,
-    value: k
-  }, l))), /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    className: "pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: "2.5",
-    strokeLinecap: "round",
-    strokeLinejoin: "round"
-  }, /*#__PURE__*/React.createElement("path", {
-    d: "m6 9 6 6 6-6"
-  }))));
+  return /*#__PURE__*/React.createElement(SelectMenu, {
+    className: className,
+    value: normLang(lang),
+    // language names stay in their own script — never translated
+    translate: false,
+    options: LANGS.map(([k, l]) => ({
+      key: k,
+      label: l
+    })),
+    onPick: set,
+    ariaLabel: "Language"
+  });
 }
 const APPEARANCE_PREFS = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
 function AppearanceSelect({
@@ -2072,32 +1988,16 @@ function AppearanceSelect({
   onChange,
   className = ''
 }) {
-  return /*#__PURE__*/React.createElement("div", {
-    className: 'inline-flex items-center ' + className
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "relative inline-flex items-center"
-  }, /*#__PURE__*/React.createElement("select", {
+  return /*#__PURE__*/React.createElement(SelectMenu, {
+    className: className,
     value: value,
-    onChange: e => onChange(e.target.value),
-    "aria-label": tx('Appearance'),
-    style: {
-      minWidth: '6.5rem'
-    },
-    className: "max-w-[140px] cursor-pointer appearance-none rounded-full border border-border bg-card py-1 pl-3 pr-7 text-xs font-bold text-foreground transition-colors hover:bg-accent focus:border-ring focus:outline-none"
-  }, APPEARANCE_PREFS.map(([k, l]) => /*#__PURE__*/React.createElement("option", {
-    key: k,
-    value: k
-  }, tx(l)))), /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    className: "pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: "2.5",
-    strokeLinecap: "round",
-    strokeLinejoin: "round"
-  }, /*#__PURE__*/React.createElement("path", {
-    d: "m6 9 6 6 6-6"
-  }))));
+    options: APPEARANCE_PREFS.map(([k, l]) => ({
+      key: k,
+      label: l
+    })),
+    onPick: onChange,
+    ariaLabel: tx('Appearance')
+  });
 }
 Object.assign(window, {
   tx,
@@ -2107,7 +2007,8 @@ Object.assign(window, {
   AppearanceSelect
 });
 
-/* ===== icons.jsx ===== */
+/* ===== app2/icons.jsx ===== */
+function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
 /* HobbyX — lucide-style icons (shadcn uses lucide) */
 const sx = {
   fill: 'none',
@@ -2117,70 +2018,111 @@ const sx = {
   strokeLinejoin: 'round'
 };
 const Icon = {
-  bell: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  bell: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M10.3 21a1.94 1.94 0 0 0 3.4 0"
   })),
-  search: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("circle", {
+  search: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("circle", {
     cx: "11",
     cy: "11",
     r: "8"
   }), /*#__PURE__*/React.createElement("path", {
     d: "m21 21-4.3-4.3"
   })),
-  sliders: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
-    d: "M3 8h9M16 8h5M3 16h5M12 16h9"
-  }), /*#__PURE__*/React.createElement("path", {
-    d: "M14 5.5v5M10 13.5v5"
+  sliders: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx, {
+    style: {
+      stroke: "rgb(25, 28, 36)"
+    }
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "4",
+    y1: "21",
+    x2: "4",
+    y2: "14"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "4",
+    y1: "10",
+    x2: "4",
+    y2: "3"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "12",
+    y1: "21",
+    x2: "12",
+    y2: "12"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "12",
+    y1: "8",
+    x2: "12",
+    y2: "3"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "20",
+    y1: "21",
+    x2: "20",
+    y2: "16"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "20",
+    y1: "12",
+    x2: "20",
+    y2: "3"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "1",
+    y1: "14",
+    x2: "7",
+    y2: "14"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "9",
+    y1: "8",
+    x2: "15",
+    y2: "8"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "17",
+    y1: "16",
+    x2: "23",
+    y2: "16"
   })),
-  sort: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
-    d: "M3 6h11M3 12h8M3 18h5"
+  sort: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
+    d: "m3 16 4 4 4-4"
   }), /*#__PURE__*/React.createElement("path", {
-    d: "M18 5v14"
+    d: "M7 20V4"
   }), /*#__PURE__*/React.createElement("path", {
-    d: "m15 16 3 3 3-3"
+    d: "m21 8-4-4-4 4"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M17 4v16"
   })),
-  chevR: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  chevR: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "m9 18 6-6-6-6"
   })),
-  chevD: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
-    d: "m6 9 6 6 6-6"
+  chevD: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
+    d: "m6 9 6 6 6-6",
+    style: {
+      stroke: "rgb(25, 28, 36)"
+    }
   })),
-  chevL: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  chevL: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "m15 18-6-6 6-6"
   })),
-  check: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  check: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M20 6 9 17l-5-5"
   })),
-  lock: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("rect", {
+  lock: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("rect", {
     x: "3",
     y: "11",
     width: "18",
@@ -2189,10 +2131,9 @@ const Icon = {
   }), /*#__PURE__*/React.createElement("path", {
     d: "M7 11V7a5 5 0 0 1 10 0v4"
   })),
-  fingerprint: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  fingerprint: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M12 2a8 8 0 0 0-8 8c0 4 1.5 6 2 7"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M12 2a8 8 0 0 1 8 8c0 5-1 7-1 8"
@@ -2205,10 +2146,9 @@ const Icon = {
   }), /*#__PURE__*/React.createElement("path", {
     d: "M12 12v2c0 1.5.3 3 1 4.5"
   })),
-  qr: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("rect", {
+  qr: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("rect", {
     x: "3",
     y: "3",
     width: "7",
@@ -2246,9 +2186,6 @@ const Icon = {
   }, /*#__PURE__*/React.createElement("path", {
     d: "M6 18V10a4 4 0 0 1 4-4h8"
   }), /*#__PURE__*/React.createElement("path", {
-    d: "M58 18V10a4 4 0 0 1-4-4h-8",
-    transform: "translate(0,0)"
-  }), /*#__PURE__*/React.createElement("path", {
     d: "M46 6h8a4 4 0 0 1 4 4v8"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M6 46v8a4 4 0 0 0 4 4h8"
@@ -2262,28 +2199,6 @@ const Icon = {
     d: "M32 28v8c0 1.5-1 2-2 2"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M23 42c2.2 2 4.8 3 9 3s6.8-1 9-3"
-  })),
-  device: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("rect", {
-    x: "5",
-    y: "2",
-    width: "14",
-    height: "20",
-    rx: "2"
-  }), /*#__PURE__*/React.createElement("path", {
-    d: "M11 18h2"
-  })),
-  download: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
-    d: "M12 3v12"
-  }), /*#__PURE__*/React.createElement("path", {
-    d: "m7 10 5 5 5-5"
-  }), /*#__PURE__*/React.createElement("path", {
-    d: "M5 21h14"
   })),
   more: /*#__PURE__*/React.createElement("svg", {
     viewBox: "0 0 24 24",
@@ -2302,16 +2217,14 @@ const Icon = {
     cy: "12",
     r: "2"
   })),
-  close: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  close: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M18 6 6 18M6 6l12 12"
   })),
-  truck: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  truck: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M14 18V6a1 1 0 0 0-1-1H2"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M14 9h4l4 4v4a1 1 0 0 1-1 1h-1"
@@ -2324,10 +2237,9 @@ const Icon = {
     cy: "18",
     r: "2"
   })),
-  trash: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  trash: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M3 6h18"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"
@@ -2336,10 +2248,9 @@ const Icon = {
   }), /*#__PURE__*/React.createElement("path", {
     d: "M10 11v6M14 11v6"
   })),
-  copy: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("rect", {
+  copy: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("rect", {
     x: "9",
     y: "9",
     width: "13",
@@ -2348,64 +2259,79 @@ const Icon = {
   }), /*#__PURE__*/React.createElement("path", {
     d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
   })),
-  clock: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("circle", {
+  clock: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("circle", {
     cx: "12",
     cy: "12",
     r: "9"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M12 7v5l3 2"
   })),
-  sparkles: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  sparkles: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"
   })),
-  layers: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  layers: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "m12 2 9 5-9 5-9-5 9-5z"
   }), /*#__PURE__*/React.createElement("path", {
     d: "m3 12 9 5 9-5"
   }), /*#__PURE__*/React.createElement("path", {
     d: "m3 17 9 5 9-5"
   })),
-  upload: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  upload: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M12 15V3m0 0-4 4m4-4 4 4"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
   })),
-  share: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("circle", {
-    cx: "18",
-    cy: "5",
-    r: "3"
-  }), /*#__PURE__*/React.createElement("circle", {
-    cx: "6",
-    cy: "12",
-    r: "3"
-  }), /*#__PURE__*/React.createElement("circle", {
-    cx: "18",
-    cy: "19",
-    r: "3"
+  share: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
+    d: "M12 15V3m0 0-4 4m4-4 4 4"
   }), /*#__PURE__*/React.createElement("path", {
-    d: "m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"
+    d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
   })),
-  vault: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("rect", {
+  download: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
+    d: "M12 3v12"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "m7 10 5 5 5-5"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M5 21h14"
+  })),
+  expand: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
+    d: "M15 3h6v6"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "m21 3-7 7"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M9 21H3v-6"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "m3 21 7-7"
+  })),
+  device: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("rect", {
+    x: "7",
+    y: "2",
+    width: "10",
+    height: "20",
+    rx: "2"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M11 18h2"
+  })),
+  vault: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("rect", {
     x: "3",
     y: "3",
     width: "18",
@@ -2418,30 +2344,27 @@ const Icon = {
   }), /*#__PURE__*/React.createElement("path", {
     d: "M12 8v1M12 15v1M8 12h1M15 12h1"
   })),
-  user: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("circle", {
+  user: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("circle", {
     cx: "12",
     cy: "8",
     r: "4"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M4 21a8 8 0 0 1 16 0"
   })),
-  pin: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  pin: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"
   }), /*#__PURE__*/React.createElement("circle", {
     cx: "12",
     cy: "10",
     r: "3"
   })),
-  card: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("rect", {
+  card: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("rect", {
     x: "2",
     y: "5",
     width: "20",
@@ -2450,36 +2373,32 @@ const Icon = {
   }), /*#__PURE__*/React.createElement("path", {
     d: "M2 10h20"
   })),
-  sun: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("circle", {
+  sun: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("circle", {
     cx: "12",
     cy: "12",
     r: "4"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
   })),
-  moon: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  moon: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"
   })),
-  globe: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("circle", {
+  globe: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("circle", {
     cx: "12",
     cy: "12",
     r: "9"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"
   })),
-  help: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("circle", {
+  help: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("circle", {
     cx: "12",
     cy: "12",
     r: "9"
@@ -2488,72 +2407,41 @@ const Icon = {
   }), /*#__PURE__*/React.createElement("path", {
     d: "M12 17h.01"
   })),
-  receipt: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
-    d: "M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5V19l-3-1.5-3 1.5-3-1.5-3 1.5-3-1.5-3 1.5z"
-  }), /*#__PURE__*/React.createElement("path", {
-    d: "M7.5 10h9M7.5 13.5h9"
-  })),
-  volume: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
-    d: "M11 5 6 9H3v6h3l5 4z"
-  }), /*#__PURE__*/React.createElement("path", {
-    d: "M15.5 8.5a5 5 0 0 1 0 7"
-  }), /*#__PURE__*/React.createElement("path", {
-    d: "M18.5 6a8.5 8.5 0 0 1 0 12"
-  })),
-  volumeOff: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
-    d: "M11 5 6 9H3v6h3l5 4z"
-  }), /*#__PURE__*/React.createElement("path", {
-    d: "m16 9 5 6M21 9l-5 6"
-  })),
-  doc: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  doc: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M14 2v6h6M8 13h8M8 17h6"
   })),
-  signout: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  signout: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M16 17l5-5-5-5M21 12H9"
   })),
-  eye: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  eye: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"
   }), /*#__PURE__*/React.createElement("circle", {
     cx: "12",
     cy: "12",
     r: "3"
   })),
-  eyeOff: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  eyeOff: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M3 3l18 18"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M10.6 6.1A9.7 9.7 0 0 1 12 6c6.5 0 10 6 10 6a15.6 15.6 0 0 1-3.1 3.6M6.2 6.3A15.4 15.4 0 0 0 2 12s3.5 7 10 7a9.5 9.5 0 0 0 4.2-.9"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M9.5 9.6a3 3 0 0 0 4.2 4.2"
   })),
-  image: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("rect", {
+  image: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("rect", {
     x: "3",
     y: "3",
     width: "18",
@@ -2566,10 +2454,9 @@ const Icon = {
   }), /*#__PURE__*/React.createElement("path", {
     d: "m21 15-4.5-4.5L3 21"
   })),
-  wifiOff: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  wifiOff: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M2 2l20 20"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M8.5 16.5a5 5 0 0 1 7 0"
@@ -2580,26 +2467,23 @@ const Icon = {
   }), /*#__PURE__*/React.createElement("path", {
     d: "M12 20h.01"
   })),
-  alert: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  alert: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M12 9v4M12 17h.01"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
   })),
-  inbox: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  inbox: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M22 12h-6l-2 3h-4l-2-3H2"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"
   })),
-  refresh: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  refresh: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M3 12a9 9 0 0 1 15-6.7L21 8"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M21 3v5h-5"
@@ -2608,10 +2492,9 @@ const Icon = {
   }), /*#__PURE__*/React.createElement("path", {
     d: "M3 21v-5h5"
   })),
-  mail: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("rect", {
+  mail: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("rect", {
     x: "2",
     y: "4",
     width: "20",
@@ -2620,20 +2503,18 @@ const Icon = {
   }), /*#__PURE__*/React.createElement("path", {
     d: "m2 7 10 6 10-6"
   })),
-  external: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  external: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M15 3h6v6"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M10 14 21 3"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
   })),
-  tag: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  tag: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M3 11V5a2 2 0 0 1 2-2h6l9 9-8 8z"
   }), /*#__PURE__*/React.createElement("circle", {
     cx: "8",
@@ -2642,10 +2523,9 @@ const Icon = {
     fill: "currentColor",
     stroke: "none"
   })),
-  trash: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  trash: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M3 6h18"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
@@ -2654,16 +2534,14 @@ const Icon = {
   }), /*#__PURE__*/React.createElement("path", {
     d: "M10 11v6M14 11v6"
   })),
-  facebook: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("path", {
+  facebook: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("path", {
     d: "M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"
   })),
-  instagram: /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 24 24",
-    ...sx
-  }, /*#__PURE__*/React.createElement("rect", {
+  instagram: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("rect", {
     x: "2",
     y: "2",
     width: "20",
@@ -2683,7 +2561,7 @@ Object.assign(window, {
   Icon
 });
 
-/* ===== ui.jsx ===== */
+/* ===== app2/ui.jsx ===== */
 /* HobbyX — shadcn UI primitives + shared pieces */
 const {
   useState,
@@ -2746,10 +2624,56 @@ function Button({
     lg: 'h-12 px-6 text-base',
     icon: 'h-10 w-10'
   };
-  return /*#__PURE__*/React.createElement("button", {
-    className: base + ' ' + variants[variant] + ' ' + sizes[size] + ' ' + className,
-    ...props
-  }, children);
+  return /*#__PURE__*/React.createElement("button", _extends({
+    className: base + ' ' + variants[variant] + ' ' + sizes[size] + ' ' + className
+  }, props), children);
+}
+
+/** Bottom-anchored sheet — matches app BottomSheet (handle + full-width card). */
+function BottomSheet({
+  open,
+  onClose,
+  children,
+  className = '',
+  busy = false
+}) {
+  if (!open) return null;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "absolute inset-0 z-40 flex items-end bg-black/50",
+    onClick: () => {
+      if (!busy) onClose();
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: 'relative w-full rounded-t-2xl bg-card px-5 pb-8 pt-2 shadow-xl ' + className,
+    onClick: e => e.stopPropagation()
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "mx-auto mb-3 h-1 w-9 shrink-0 rounded-full bg-border"
+  }), children));
+}
+
+function GatePasswordInput({
+  value,
+  onChange,
+  placeholder,
+  hasError
+}) {
+  const [show, setShow] = useStateG(false);
+  return /*#__PURE__*/React.createElement("div", {
+    className: "relative flex items-center"
+  }, /*#__PURE__*/React.createElement("input", {
+    type: show ? 'text' : 'password',
+    value: value,
+    onChange: e => onChange(e.target.value),
+    placeholder: placeholder,
+    className: 'h-11 w-full rounded-md border bg-card px-3.5 text-[15px] font-medium text-foreground placeholder:font-normal placeholder:text-muted-foreground focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 pr-11 ' + (hasError ? 'border-red-400' : 'border-input')
+  }), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    tabIndex: -1,
+    onClick: () => setShow(s => !s),
+    className: "absolute right-2 inline-flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "h-[18px] w-[18px]"
+  }, show ? Icon.eyeOff : Icon.eye)));
 }
 
 /* Icon button (round, ghost) */
@@ -2759,10 +2683,9 @@ function IconBtn({
   dot = false,
   ...props
 }) {
-  return /*#__PURE__*/React.createElement("button", {
-    className: 'relative inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground transition-colors ' + className,
-    ...props
-  }, /*#__PURE__*/React.createElement("span", {
+  return /*#__PURE__*/React.createElement("button", _extends({
+    className: 'relative inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground transition-colors ' + className
+  }, props), /*#__PURE__*/React.createElement("span", {
     className: "h-5 w-5"
   }, children), dot && /*#__PURE__*/React.createElement("span", {
     className: "absolute right-2 top-2 h-2 w-2 rounded-full bg-primary ring-2 ring-background"
@@ -2857,26 +2780,8 @@ function CardImage({
   category,
   src,
   className = '',
-  radius = 0,
-  brand
+  radius = 0
 }) {
-  // CGC item with no image yet: the same muted tile + grey wave mark the order list uses for "no picture"
-  if (!src && brand === 'CGC') {
-    return /*#__PURE__*/React.createElement("div", {
-      className: 'relative flex items-center justify-center overflow-hidden rounded-[8px] bg-[#E9EBEE] dark:bg-[#23262F] ' + className,
-      "aria-hidden": "true"
-    }, /*#__PURE__*/React.createElement("img", {
-      src: "assets/order-empty-light.png",
-      alt: "",
-      draggable: false,
-      className: "pointer-events-none block w-[62%] max-w-none dark:hidden"
-    }), /*#__PURE__*/React.createElement("img", {
-      src: "assets/order-empty-dark.png",
-      alt: "",
-      draggable: false,
-      className: "pointer-events-none hidden w-[62%] max-w-none dark:block"
-    }));
-  }
   if (src) {
     return /*#__PURE__*/React.createElement("div", {
       className: 'relative overflow-hidden bg-muted ' + className,
@@ -2890,27 +2795,15 @@ function CardImage({
     }));
   }
   return /*#__PURE__*/React.createElement("div", {
-    className: 'relative flex items-center justify-center overflow-hidden rounded-[8px] bg-[#E9EBEE] dark:bg-[#23262F] ' + className
-  }, /*#__PURE__*/React.createElement("img", {
-    src: "assets/order-empty-light.png",
-    alt: "",
-    draggable: false,
-    className: "pointer-events-none absolute left-1/2 top-1/2 w-[62%] max-w-none -translate-x-1/2 -translate-y-1/2 dark:hidden"
-  }), /*#__PURE__*/React.createElement("img", {
-    src: "assets/order-empty-dark.png",
-    alt: "",
-    draggable: false,
-    className: "pointer-events-none absolute left-1/2 top-1/2 hidden w-[62%] max-w-none -translate-x-1/2 -translate-y-1/2 dark:block"
-  }), /*#__PURE__*/React.createElement("image-slot", {
+    className: 'relative overflow-hidden bg-muted ' + className
+  }, /*#__PURE__*/React.createElement("image-slot", {
     id: slotId(cert),
     shape: "rect",
     radius: 0,
-    src: "assets/empty-transparent.png",
+    src: "assets/card-placeholder.png",
     placeholder: (category || 'Card') + ' image',
     style: {
       display: 'block',
-      position: 'absolute',
-      inset: 0,
       width: '100%',
       height: '100%'
     }
@@ -2918,16 +2811,6 @@ function CardImage({
 }
 
 /* tiny PSA-style mark (generic shield, not a logo copy) */
-function CgcMark({
-  h = 10
-}) {
-  return /*#__PURE__*/React.createElement("span", {
-    className: "inline-flex items-center justify-center font-black leading-none tracking-tight text-[#c8102e]",
-    style: {
-      fontSize: h * 1.1
-    }
-  }, "CGC");
-}
 function PsaMark({
   h = 10
 }) {
@@ -2993,9 +2876,7 @@ function Slab({
   style = null,
   hideNotes = false
 }) {
-  const isCgc = item.grader === 'CGC' || /^CGC/i.test(item.grade || '');
-  const accent = '#c8102e';
-  const num = (item.grade || '').replace(/(PSA|CGC|BGS)\s*/i, '').trim();
+  const num = (item.grade || '').replace(/PSA\s*/i, '').trim();
   const word = (item.sub || '').replace(/\s*[\d.]+$/, '').trim();
   const L = item.lbl || {};
   const caseStyle = {
@@ -3033,7 +2914,7 @@ function Slab({
         ...(style || {})
       }
     }, /*#__PURE__*/React.createElement("img", {
-      src: item.back || (item.grader === 'CGC' ? 'assets/cgc-back-pokemon-gold.jpg' : 'assets/slab-back.png'),
+      src: "assets/slab-back.png",
       alt: "graded slab back",
       draggable: false,
       className: "block h-full w-full object-cover"
@@ -3068,7 +2949,7 @@ function Slab({
   }, /*#__PURE__*/React.createElement("div", {
     className: "shrink-0 rounded-[2px] bg-white",
     style: {
-      border: (big ? 2 : 1.5) + 'px solid ' + accent
+      border: (big ? 2 : 1.5) + 'px solid #c8102e'
     }
   }, big ? /*#__PURE__*/React.createElement("div", {
     className: "px-1.5 py-1"
@@ -3097,17 +2978,13 @@ function Slab({
     h: 11
   }), /*#__PURE__*/React.createElement("div", {
     className: "flex-1 text-center"
-  }, isCgc ? /*#__PURE__*/React.createElement(CgcMark, {
-    h: 11
-  }) : /*#__PURE__*/React.createElement(PsaMark, {
+  }, /*#__PURE__*/React.createElement(PsaMark, {
     h: 11
   })), /*#__PURE__*/React.createElement("div", {
     className: "text-[8px] font-bold tabular-nums text-neutral-700"
   }, item.cert))) : /*#__PURE__*/React.createElement("div", {
     className: "flex items-center gap-1 px-1 py-0.5"
-  }, isCgc ? /*#__PURE__*/React.createElement(CgcMark, {
-    h: 7
-  }) : /*#__PURE__*/React.createElement(PsaMark, {
+  }, /*#__PURE__*/React.createElement(PsaMark, {
     h: 7
   }), /*#__PURE__*/React.createElement("span", {
     className: "ml-auto text-[11px] font-black leading-none text-neutral-900"
@@ -3124,7 +3001,7 @@ function Slab({
     id: slotId(item.cert),
     shape: "rect",
     radius: 0,
-    src: "assets/card-no-image.png",
+    src: "assets/card-placeholder.png",
     placeholder: (item.category || 'Card') + ' image',
     style: {
       display: 'block',
@@ -3245,42 +3122,33 @@ function Tabs({
 }
 
 /* Vertical stepper — neutral, one accent on the active step */
-const STEPPER_LIST_ONLY = {
-  shipping: 1,
-  cgcHK: 1,
-  cgcTransit: 1
-};
-const STEP_DATE_KEYS = {
-  arrived: 1,
-  completing: 1,
-  complete: 1,
-  pickupReady: 1,
-  pickedUp: 1
-};
 function Stepper({
   order
 }) {
-  // per-grader pipeline (PSA 8-step, BGS 7-step, CGC 11-step / ReHolder 10-step); optional lastStep cut-off for PSA
-  // E-1 / C-2: Shipping and the CGC transit legs are list-only statuses, so they are not timeline steps (PSA's timeline starts at Order Arrived)
-  const steps = pipelineFor(order).filter(x => !STEPPER_LIST_ONLY[x.key]);
-  const current = steps.findIndex(x => x.key === order.status);
-  const isComplete = current === steps.length - 1;
+  const pipeline = getDetailStepperPipeline(order);
+  const current = resolveDetailStepIndex(order);
+  const isComplete = current === pipeline.length - 1;
+  const terminalKey = pipeline[pipeline.length - 1].key;
+  const terminalComplete = isComplete && (terminalKey === 'pickedUp' || terminalKey === 'partialPickup');
   return /*#__PURE__*/React.createElement("div", {
     className: "pt-1"
-  }, steps.map((s, i) => {
+  }, pipeline.map((s, i) => {
     const done = i < current || isComplete;
     const active = i === current && !isComplete;
     const future = i > current && !isComplete;
-    const last = i === steps.length - 1;
-    // Same as the PSA app: dates only on Order Arrived, Completing, Ready for Pickup and Picked Up
-    const date = STEP_DATE_KEYS[s.key] && order.dates && order.dates[s.key];
+    const last = i === pipeline.length - 1;
+    const pickedUpTerminal = last && terminalKey === 'pickedUp' && terminalComplete;
+    const partialTerminal = last && terminalKey === 'partialPickup' && terminalComplete;
+    const date = getDetailStepDate(order, s, i, current);
+    const showDate = Boolean(date);
+    const stepDesc = active && !isComplete && (s.key === 'partialPickup' || s.key === 'complete' && order.partialPickup) ? gradingStatusMessage(order) : tx(s.desc);
     return /*#__PURE__*/React.createElement("div", {
       key: s.key,
       className: "grid grid-cols-[24px_1fr_auto] gap-x-3.5"
     }, /*#__PURE__*/React.createElement("div", {
       className: "flex flex-col items-center"
     }, /*#__PURE__*/React.createElement("div", {
-      className: 'flex h-6 w-6 items-center justify-center rounded-full ' + (done && last && isComplete ? 'bg-success text-white ring-4 ring-success/15' : done ? 'bg-foreground text-background' : active ? 'bg-primary text-primary-foreground ring-4 ring-primary/15' : 'border-2 border-border bg-card')
+      className: 'flex h-6 w-6 items-center justify-center rounded-full ' + (pickedUpTerminal ? 'bg-success text-white ring-4 ring-success/15' : partialTerminal ? 'bg-primary text-primary-foreground ring-4 ring-primary/15' : done ? 'bg-foreground text-background' : active ? 'bg-primary text-primary-foreground ring-4 ring-primary/15' : 'border-2 border-border bg-card')
     }, done && /*#__PURE__*/React.createElement("span", {
       className: "h-3.5 w-3.5"
     }, Icon.check), active && /*#__PURE__*/React.createElement("span", {
@@ -3293,16 +3161,14 @@ function Stepper({
     })), /*#__PURE__*/React.createElement("div", {
       className: "pb-5"
     }, /*#__PURE__*/React.createElement("div", {
-      className: 'text-[15px] ' + (last && isComplete ? 'font-bold text-success' : future ? 'font-medium text-muted-foreground' : 'font-semibold text-foreground')
-    }, tx(s.label)), active && /*#__PURE__*/React.createElement("div", {
+      className: 'text-[15px] ' + (pickedUpTerminal ? 'font-bold text-success' : partialTerminal ? 'font-bold text-primary' : future ? 'font-medium text-muted-foreground' : 'font-semibold text-foreground')
+    }, tx(s.label)), active && !isComplete && /*#__PURE__*/React.createElement("div", {
       className: "mt-1 text-[13px] leading-snug text-muted-foreground"
-    }, tx(order.stepNotes && order.stepNotes[s.key] || s.desc))), /*#__PURE__*/React.createElement("div", {
-      className: 'pt-1 text-[12px] font-medium whitespace-nowrap ' + (last && isComplete ? 'text-success' : 'text-muted-foreground')
-    }, date || ''));
+    }, stepDesc)), /*#__PURE__*/React.createElement("div", {
+      className: 'pt-1 text-[12px] font-medium whitespace-nowrap ' + (pickedUpTerminal ? 'text-success' : partialTerminal ? 'text-primary' : 'text-muted-foreground')
+    }, showDate ? date : ''));
   }));
 }
-
-/* Persistent footer credit — shows on every screen */
 function FooterCredit() {
   return /*#__PURE__*/React.createElement("div", {
     className: "flex shrink-0 flex-col items-center justify-center gap-0.5 border-t border-border bg-background pt-2 pb-4"
@@ -3572,16 +3438,7 @@ Object.assign(window, {
   PhoneInput
 });
 
-/* ===== grading.jsx ===== */
-function _extends() {
-  return _extends = Object.assign ? Object.assign.bind() : function (n) {
-    for (var e = 1; e < arguments.length; e++) {
-      var t = arguments[e];
-      for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]);
-    }
-    return n;
-  }, _extends.apply(null, arguments);
-}
+/* ===== app2/grading.jsx ===== */
 /* HobbyX — grading screens (shadcn) */
 const {
   useState: useStateG
@@ -3593,639 +3450,22 @@ const TABS_WITH_COUNTS = TABS.map(t => ({
   count: ORDERS.filter(o => t.key === 'completed' ? o.group === 'completed' : o.group === 'progress').length
 }));
 
-/* grader tag + filter (L-2, L-3) */
-const GRADER_TAG_CLS = {
-  PSA: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
-  BGS: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
-  CGC: 'bg-teal-500/10 text-teal-700 dark:text-teal-300',
-  GEA: 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-};
-/* Orders list: a row whose first card has no picture (no photo, no slab, no image dropped into its slot) shows this artwork instead of an empty placeholder */
-function OrderEmptyThumb() {
-  // muted tile + grey wave mark, same as the PSA app in light and dark mode
-  return /*#__PURE__*/React.createElement("div", {
-    className: "flex h-[84px] w-[60px] shrink-0 items-center justify-center rounded-[8px] bg-[#E9EBEE] dark:bg-[#23262F]",
-    "aria-hidden": "true"
-  }, /*#__PURE__*/React.createElement("img", {
-    src: "assets/order-empty-light.png",
-    alt: "",
-    draggable: false,
-    className: "block h-[38px] w-[38px] dark:hidden"
-  }), /*#__PURE__*/React.createElement("img", {
-    src: "assets/order-empty-dark.png",
-    alt: "",
-    draggable: false,
-    className: "hidden h-[38px] w-[38px] dark:block"
-  }));
-}
-// ids of <image-slot>s that hold a dropped-in image (sidecar file in the editor, inlined data in the static export)
-let _filledSlots = null;
-const _filledSubs = new Set();
-function useFilledSlots() {
-  const [, bump] = useStateG(0);
-  React.useEffect(() => {
-    const fn = () => bump(n => n + 1);
-    _filledSubs.add(fn);
-    if (_filledSlots === null) {
-      _filledSlots = {};
-      const done = j => {
-        _filledSlots = j || {};
-        _filledSubs.forEach(f => f());
-      };
-      if (window.__IMAGE_SLOTS__) done(window.__IMAGE_SLOTS__);else fetch('.image-slots.state.json').then(r => r.ok ? r.json() : null).then(done).catch(() => done(null));
-    }
-    return () => _filledSubs.delete(fn);
-  }, []);
-  return _filledSlots || {};
-}
-/* E-2: tapping an early-status row explains why there is no detail yet (same wording style as the PSA app) */
-function preDetailMsg(o) {
-  const g = graderOf(o);
-  if (o.status === 'shipping') return tx('Your submission is in transit and has not been processed yet.');
-  if (o.status === 'arrived') return tx('Your submission has arrived at {g} but hasn\u2019t been processed yet.').replace('{g}', g);
-  if (o.status === 'cgcHK') return tx('Your submission has been submitted to CGC HK and hasn\u2019t been processed yet.');
-  if (o.status === 'cgcTransit') return tx('Your submission is in transit to CGC USA and has not been processed yet.');
-  return tx('Details unavailable');
-}
-function GraderTag({
-  g
-}) {
-  return /*#__PURE__*/React.createElement("span", {
-    className: 'inline-flex h-[18px] shrink-0 items-center rounded-[5px] px-1.5 text-[10.5px] font-extrabold tracking-wide ' + GRADER_TAG_CLS[g]
-  }, g);
-}
-/* small brand mark in each category chip (GEA mark) */
-const GRADER_LOGO = {
-  PSA: {
-    src: 'assets/grader-psa.png',
-    size: {
-      width: 24,
-      height: 'auto'
-    }
-  },
-  BGS: {
-    src: 'assets/grader-bgs.png',
-    size: {
-      height: 17,
-      width: 'auto'
-    }
-  },
-  CGC: {
-    src: 'assets/grader-cgc.png',
-    size: {
-      height: 14,
-      width: 'auto'
-    }
-  },
-  GEA: {
-    src: 'assets/grader-gea.png',
-    size: {
-      width: 26,
-      height: 'auto'
-    }
-  }
-};
-/* categories that are announced but not available yet: shown disabled, pinned last, not reorderable */
-const GRADER_SOON = {
-  GEA: true
-};
-const pinSoon = arr => [...arr.filter(k => !GRADER_SOON[k]), ...arr.filter(k => GRADER_SOON[k])];
-const GRADER_ORDER_KEY = 'hobbyx_grader_order';
-const GRADER_DEFAULT_ORDER = ['PSA', 'BGS', 'CGC', 'GEA'];
-/* Category row. Long-press (450ms) a category, then drag sideways to reorder; the order is remembered. */
-/* ---------- FIRST-RUN TIPS (coach marks) ----------
-   Each screen highlights the things a new user can't discover on their own, one at a time.
-   A tip is shown once (per device); Account → App Walkthrough shows them all again. */
-const TOUR_STEPS = {
-  list: [{
-    id: 'graders',
-    target: 'graders',
-    gesture: 'hold',
-    title: 'Switch grading company',
-    body: 'Tap PSA, BGS or CGC to see that company’s orders. Press and hold a capsule, then drag it to put your favourite first.'
-  }, {
-    id: 'tabs',
-    target: 'tabs',
-    title: 'In Progress and Completed',
-    body: 'Orders still being graded are under In Progress. Orders ready for pickup or already picked up move to Completed.'
-  }, {
-    id: 'filters',
-    target: 'filters',
-    title: 'Search, sort and filter',
-    body: 'Search by service name, sort newest or oldest first, or show only orders at one status.'
-  }, {
-    id: 'order',
-    target: 'order',
-    title: 'Open an order',
-    body: 'Tap an order to see its status timeline, invoices and cards.'
-  }, {
-    id: 'order-early',
-    target: 'order-early',
-    title: 'Orders not processed yet',
-    body: 'Faded orders are on their way or have just arrived. Their details open once processing starts. Tap one to see where it is.'
-  }, {
-    id: 'notifs',
-    target: 'notifs',
-    title: 'Notifications',
-    body: 'Updates about your orders show up here. A dot means there’s something new.'
-  }, {
-    id: 'account',
-    target: 'account',
-    title: 'Your account',
-    body: 'Appearance, language, Face/Touch ID for invoices, help and sign out.'
-  }],
-  detail: [{
-    id: 'pickup',
-    target: 'pickup',
-    title: 'Ready for pickup',
-    body: 'When you see this, your graded cards are waiting for you at the HobbyX Store in Mong Kok.'
-  }, {
-    id: 'invoices',
-    target: 'invoices',
-    title: 'Invoices',
-    body: 'See this order’s invoices. You’ll confirm with your password or Face/Touch ID first.'
-  }, {
-    id: 'esttip',
-    target: 'esttip',
-    title: 'Estimated completion date',
-    body: 'Tap ? to see how this date is worked out.'
-  }, {
-    id: 'items',
-    target: 'items',
-    target2: 'items-strip',
-    title: 'Your cards',
-    body: 'Swipe the row of cards to browse, or tap View all to see every card with its grade.'
-  }, {
-    id: 'reveal',
-    target: 'reveal',
-    title: 'Grade Reveal',
-    body: 'Open your grades one card at a time. On the pack, swipe across the light to tear it open.'
-  }, {
-    id: 'timeline',
-    target: 'timeline',
-    title: 'Order status',
-    body: 'Follow each step of grading here. The current step is highlighted.'
-  }],
-  completed: [{
-    id: 'completed-order',
-    target: 'order',
-    title: 'Completed orders',
-    body: 'Graded orders that are finished move here. The date shows when grading was completed. Tap an order to see its final grades and invoices.'
-  }, {
-    id: 'completed-status',
-    target: 'status',
-    title: 'Ready for Pickup or Picked Up',
-    body: 'Use Status to show only orders waiting for you at the HobbyX Store, or ones you\u2019ve already collected.'
-  }],
-  card: [{
-    id: 'card-zoom',
-    target: 'card-zoom',
-    title: 'See it up close',
-    body: 'Tap the card to view it full screen, then save or share it.'
-  }, {
-    id: 'card-sides',
-    target: 'card-sides',
-    title: 'Front, back or both',
-    body: 'Switch between the front, the back, or both sides side by side.'
-  }, {
-    id: 'cert',
-    target: 'cert',
-    title: 'Cert number',
-    body: 'Tap the cert number to look this card up on the grading company’s website.'
-  }]
-};
-function tipSeen(id) {
-  try {
-    return localStorage.getItem('hobbyx_tip_' + id) === '1';
-  } catch (e) {
-    return false;
-  }
-}
-function markTip(id) {
-  try {
-    localStorage.setItem('hobbyx_tip_' + id, '1');
-  } catch (e) {}
-}
-function resetAppTips() {
-  try {
-    Object.keys(localStorage).filter(k => k.indexOf('hobbyx_tip_') === 0).forEach(k => localStorage.removeItem(k));
-  } catch (e) {}
-}
-let replayNoteArmed = false;
-function AppTour({
-  screen,
-  paused
-}) {
-  const hostRef = React.useRef(null);
-  const [steps, setSteps] = useStateG(null);
-  const [i, setI] = useStateG(0);
-  const [rect, setRect] = useStateG(null);
-  // "find this guide again" callout: appears with the first list tip, stays until the user closes it
-  const [noteOn, setNoteOn] = useStateG(false);
-  const [acct, setAcct] = useStateG(null);
-  const scope = () => hostRef.current && hostRef.current.parentElement;
-  const find = t => {
-    const h = scope();
-    return h ? h.querySelector('[data-tour="' + t + '"]') : null;
-  };
-  React.useEffect(() => {
-    setSteps(null);
-    setRect(null);
-    if (paused) return undefined;
-    const t = setTimeout(() => {
-      // a screen's walkthrough always runs in full (from tip 1) until it has been finished or skipped once;
-      // after that, only tips for things that weren't on screen before are shown
-      const avail = (TOUR_STEPS[screen] || []).filter(st => find(st.target));
-      const list = tipSeen('done-' + screen) ? avail.filter(st => !tipSeen(st.id)) : avail;
-      // a full run of the order-list walkthrough always brings the "find this guide" notice back after the first Next/Skip
-      if (screen === 'list' && !tipSeen('done-list') && list.length) {
-        try {
-          localStorage.removeItem('hobbyx_tip_replay-note');
-        } catch (e) {}
-        replayNoteArmed = false;
-      }
-      if (list.length) {
-        setI(0);
-        setSteps(list);
-      }
-      setNoteOn(screen === 'list' && replayNoteArmed && !tipSeen('replay-note') && !!find('account'));
-    }, 900);
-    return () => clearTimeout(t);
-  }, [screen, paused]);
-  const step = steps && steps[i];
-  React.useEffect(() => {
-    if (!step) return undefined;
-    const el = find(step.target);
-    if (!el) {
-      next();
-      return undefined;
-    }
-    const host = hostRef.current;
-    const hr0 = host.getBoundingClientRect(),
-      r0 = el.getBoundingClientRect();
-    if (r0.top < hr0.top + 70 || r0.bottom > hr0.bottom - 230) {
-      try {
-        el.scrollIntoView({
-          block: 'center'
-        });
-      } catch (e) {}
-    }
-    const t = setTimeout(() => {
-      const hr = host.getBoundingClientRect(),
-        sc = hr.width / host.offsetWidth || 1;
-      let r = el.getBoundingClientRect();
-      const el2 = step.target2 && find(step.target2);
-      if (el2) {
-        const b = el2.getBoundingClientRect();
-        const L = Math.min(r.left, b.left),
-          T = Math.min(r.top, b.top);
-        r = {
-          left: L,
-          top: T,
-          width: Math.max(r.right, b.right) - L,
-          height: Math.max(r.bottom, b.bottom) - T
-        };
-      }
-      setRect({
-        x: (r.left - hr.left) / sc,
-        y: (r.top - hr.top) / sc,
-        w: r.width / sc,
-        h: r.height / sc,
-        H: host.offsetHeight
-      });
-    }, 320);
-    return () => clearTimeout(t);
-  }, [step]);
-  React.useEffect(() => {
-    if (!noteOn) {
-      setAcct(null);
-      return undefined;
-    }
-    const measure = () => {
-      const host = hostRef.current,
-        el = find('account');
-      if (!host || !el) return;
-      const hr = host.getBoundingClientRect(),
-        sc = hr.width / host.offsetWidth || 1,
-        r = el.getBoundingClientRect();
-      setAcct({
-        x: (r.left - hr.left) / sc,
-        y: (r.top - hr.top) / sc,
-        w: r.width / sc,
-        h: r.height / sc,
-        W: host.offsetWidth
-      });
-    };
-    const t = setTimeout(measure, 350);
-    window.addEventListener('resize', measure);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener('resize', measure);
-    };
-  }, [noteOn, i, steps, screen]);
-  const closeNote = () => {
-    markTip('replay-note');
-    setNoteOn(false);
-  };
-  const finish = () => {
-    (steps || []).forEach(st => markTip(st.id));
-    markTip('done-' + screen);
-    setSteps(null);
-    setRect(null);
-  };
-  // the "find this guide again" callout appears once the user moves on from the first tip (Next or Skip)
-  const armNote = () => {
-    if (screen !== 'list' || tipSeen('replay-note')) return;
-    replayNoteArmed = true;
-    if (find('account')) setNoteOn(true);
-  };
-  const skip = () => {
-    armNote();
-    finish();
-  };
-  const prev = () => {
-    if (i > 0) {
-      setRect(null);
-      setI(i - 1);
-    }
-  };
-  const next = () => {
-    if (!step) return;
-    armNote();
-    if (i + 1 < steps.length) {
-      setRect(null);
-      setI(i + 1);
-    } else finish();
-  };
-  const on = !!(step && rect);
-  const pad = 6;
-  let bubble = null;
-  if (on) {
-    const below = rect.y + rect.h + pad + 210 < rect.H;
-    const cx = Math.min(Math.max(rect.x + rect.w / 2, 34), 356);
-    bubble = /*#__PURE__*/React.createElement("div", {
-      className: "tour-bubble absolute left-4 right-4 rounded-2xl bg-card p-4 shadow-2xl ring-1 ring-black/5",
-      role: "dialog",
-      "aria-live": "polite",
-      style: below ? {
-        top: rect.y + rect.h + pad + 14
-      } : {
-        bottom: rect.H - rect.y + pad + 14
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "absolute h-3.5 w-3.5 rotate-45 bg-card",
-      style: below ? {
-        top: -7,
-        left: cx - 16 - 7
-      } : {
-        bottom: -7,
-        left: cx - 16 - 7
-      }
-    }), /*#__PURE__*/React.createElement("div", {
-      className: "text-[11px] font-bold uppercase tracking-wider text-primary"
-    }, tx('Tip {n} of {t}').replace('{n}', i + 1).replace('{t}', steps.length)), /*#__PURE__*/React.createElement("div", {
-      className: "mt-1 text-[16px] font-extrabold leading-snug text-foreground"
-    }, tx(step.title)), /*#__PURE__*/React.createElement("p", {
-      className: "mt-1 text-[13.5px] font-medium leading-relaxed text-muted-foreground"
-    }, tx(step.body)), step.note && /*#__PURE__*/React.createElement("div", {
-      className: "mt-2.5 flex items-start gap-2 rounded-lg bg-primary/10 px-3 py-2 text-[13px] font-semibold leading-snug text-primary"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "mt-px h-4 w-4 shrink-0"
-    }, Icon.sparkles), /*#__PURE__*/React.createElement("span", null, tx(step.note))), /*#__PURE__*/React.createElement("div", {
-      className: "mt-3.5 flex items-center justify-between gap-3"
-    }, /*#__PURE__*/React.createElement("button", {
-      onClick: skip,
-      className: "text-[13px] font-semibold text-muted-foreground active:opacity-60"
-    }, tx('Skip tips')), /*#__PURE__*/React.createElement("div", {
-      className: "flex items-center gap-3"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "flex gap-1"
-    }, steps.map((_, k) => /*#__PURE__*/React.createElement("span", {
-      key: k,
-      className: 'h-1.5 rounded-full transition-all ' + (k === i ? 'w-4 bg-primary' : 'w-1.5 bg-muted-foreground/30')
-    }))), i > 0 && /*#__PURE__*/React.createElement("button", {
-      onClick: prev,
-      className: "rounded-full bg-secondary px-3.5 py-2 text-[13px] font-bold text-foreground active:scale-95"
-    }, tx('Back')), /*#__PURE__*/React.createElement("button", {
-      onClick: next,
-      className: "rounded-full bg-primary px-4 py-2 text-[13px] font-bold text-primary-foreground active:scale-95"
-    }, i + 1 < steps.length ? tx('Next') : tx('Got it')))));
-  }
-  return /*#__PURE__*/React.createElement("div", {
-    ref: hostRef,
-    className: 'absolute inset-0 z-[65] ' + (on ? '' : 'pointer-events-none'),
-    onClick: e => e.stopPropagation()
-  }, on && /*#__PURE__*/React.createElement("div", {
-    className: "tour-spot absolute rounded-xl",
-    style: {
-      left: rect.x - pad,
-      top: rect.y - pad,
-      width: rect.w + pad * 2,
-      height: rect.h + pad * 2
-    }
-  }), on && step.gesture === 'hold' && /*#__PURE__*/React.createElement("span", {
-    className: "tour-press absolute",
-    style: {
-      left: rect.x + 30,
-      top: rect.y + rect.h / 2
-    },
-    "aria-hidden": "true"
-  }), bubble, noteOn && acct && !(on && (step.target === 'account' || step.target === 'notifs')) && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
-    className: "tour-ring pointer-events-none absolute rounded-full",
-    style: {
-      left: acct.x - 4,
-      top: acct.y - 4,
-      width: acct.w + 8,
-      height: acct.h + 8
-    }
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "tour-note pointer-events-auto absolute flex items-center gap-2 rounded-xl bg-primary py-2 pl-3 pr-1 text-primary-foreground shadow-xl",
-    role: "note",
-    style: {
-      right: acct.W - acct.x + 14,
-      top: acct.y + acct.h / 2,
-      transform: 'translateY(-50%)',
-      maxWidth: 236
-    },
-    onClick: e => e.stopPropagation()
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-[12px] font-bold leading-snug"
-  }, tx('Find this guide anytime in Account \u2192 App Walkthrough')), /*#__PURE__*/React.createElement("button", {
-    onClick: closeNote,
-    "aria-label": tx('Close'),
-    className: "-my-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 hover:bg-white/25 active:bg-white/35"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "h-5 w-5"
-  }, Icon.close)), /*#__PURE__*/React.createElement("span", {
-    className: "absolute -right-[5px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rotate-45 bg-primary"
-  }))));
-}
-function GraderFilter({
-  value,
-  onChange
-}) {
-  const [order, setOrder] = React.useState(() => {
-    try {
-      const s = JSON.parse(localStorage.getItem(GRADER_ORDER_KEY));
-      if (Array.isArray(s) && s.length === GRADER_DEFAULT_ORDER.length && GRADER_DEFAULT_ORDER.every(k => s.includes(k))) return pinSoon(s);
-    } catch (e) {}
-    return GRADER_DEFAULT_ORDER;
-  });
-  const [dragKey, setDragKey] = React.useState(null);
-  const rowRef = React.useRef(null);
-  const timer = React.useRef(null);
-  const st = React.useRef({
-    k: null,
-    active: false
-  });
-  const orderRef = React.useRef(order);
-  orderRef.current = order;
-  const justDragged = React.useRef(false);
-  React.useEffect(() => {
-    const el = rowRef.current;
-    if (!el) return undefined;
-    const block = e => {
-      if (st.current.active) e.preventDefault();
-    }; // stop the page scrolling while a chip is being dragged
-    el.addEventListener('touchmove', block, {
-      passive: false
-    });
-    return () => {
-      el.removeEventListener('touchmove', block);
-      clearTimeout(timer.current);
-    };
-  }, []);
-  const end = e => {
-    clearTimeout(timer.current);
-    const s = st.current;
-    if (s.active) {
-      try {
-        localStorage.setItem(GRADER_ORDER_KEY, JSON.stringify(orderRef.current));
-      } catch (err) {}
-      justDragged.current = true;
-      setTimeout(() => {
-        justDragged.current = false;
-      }, 0);
-      try {
-        rowRef.current.releasePointerCapture(s.id);
-      } catch (err) {}
-    }
-    st.current = {
-      k: null,
-      active: false
-    };
-    setDragKey(null);
-  };
-  const down = (e, k) => {
-    if (GRADER_SOON[k] || e.pointerType === 'mouse' && e.button !== 0) return;
-    st.current = {
-      k,
-      active: false,
-      x: e.clientX,
-      y: e.clientY,
-      id: e.pointerId
-    };
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      st.current.active = true;
-      setDragKey(k);
-      try {
-        navigator.vibrate && navigator.vibrate(12);
-      } catch (err) {}
-      try {
-        rowRef.current.setPointerCapture(st.current.id);
-      } catch (err) {}
-    }, 450);
-  };
-  const move = e => {
-    const s = st.current;
-    if (!s.k) return;
-    if (!s.active) {
-      if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 8) {
-        clearTimeout(timer.current);
-        st.current = {
-          k: null,
-          active: false
-        };
-      } // moved before the hold finished: not a reorder
-      return;
-    }
-    const cur = orderRef.current;
-    const kids = [...rowRef.current.children];
-    const others = cur.map((key, i) => ({
-      key,
-      i
-    })).filter(o => o.key !== s.k);
-    const target = others.filter(o => {
-      const r = kids[o.i].getBoundingClientRect();
-      return e.clientX > r.left + r.width / 2;
-    }).length;
-    if (target !== cur.indexOf(s.k)) {
-      const next = others.map(o => o.key);
-      next.splice(target, 0, s.k);
-      setOrder(pinSoon(next));
-    }
-  };
-  return /*#__PURE__*/React.createElement("div", {
-    ref: rowRef,
-    "data-tour": "graders",
-    role: "radiogroup",
-    "aria-label": tx('Grading company'),
-    onPointerMove: move,
-    onPointerUp: end,
-    onPointerCancel: end,
-    onContextMenu: e => e.preventDefault(),
-    style: {
-      touchAction: dragKey ? 'none' : 'pan-y',
-      WebkitTouchCallout: 'none'
-    },
-    className: "mb-2.5 flex select-none gap-1.5"
-  }, order.map(k => {
-    const sel = value === k,
-      lifted = dragKey === k,
-      soon = !!GRADER_SOON[k];
-    return /*#__PURE__*/React.createElement("button", {
-      key: k,
-      role: "radio",
-      "aria-checked": sel,
-      disabled: soon,
-      onPointerDown: e => down(e, k),
-      onClick: () => {
-        if (!justDragged.current) onChange(k);
-      },
-      className: 'inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full border text-[13px] font-bold transition-[transform,box-shadow,colors] duration-150 ' + (soon ? 'cursor-not-allowed border-border bg-muted/50 text-muted-foreground opacity-50 grayscale ' : sel ? 'border-primary bg-primary text-primary-foreground ' : lifted ? 'border-primary bg-background text-foreground ' : 'border-border bg-background text-muted-foreground hover:text-foreground ') + (lifted ? 'z-10 scale-[1.12] opacity-100 shadow-xl ring-2 ring-primary/60 ring-offset-2 ring-offset-background' : dragKey && !soon ? 'chip-wiggle opacity-60' : '')
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "flex h-5 min-w-[20px] items-center justify-center rounded bg-white px-[3px]"
-    }, /*#__PURE__*/React.createElement("img", {
-      src: GRADER_LOGO[k].src,
-      alt: "",
-      draggable: false,
-      style: {
-        ...GRADER_LOGO[k].size,
-        pointerEvents: 'none'
-      }
-    })), k);
-  }));
-}
-
 /* dropdown menu */
 function Menu({
   items,
   current,
   onPick,
-  right,
-  reset
+  align,
+  translate = true
 }) {
   return /*#__PURE__*/React.createElement("div", {
-    className: (right ? "right-0 " : "") + "absolute z-30 mt-2 w-56 rounded-md border border-border bg-popover p-1 shadow-lg"
+    className: 'absolute top-full z-30 mt-2 w-max min-w-full rounded-md border border-border bg-popover p-1 shadow-lg ' + (align === 'right' ? 'right-0' : 'left-0')
   }, items.map(it => /*#__PURE__*/React.createElement("button", {
     key: it.key,
-    onClick: () => onPick(reset !== undefined && current === it.key ? reset : it.key),
-    role: "option",
-    "aria-selected": current === it.key,
-    className: "flex w-full items-center justify-between rounded-sm px-2 py-2 text-sm text-popover-foreground hover:bg-accent " + (current === it.key ? "bg-accent font-bold" : "font-medium")
-  }, tx(it.label), current === it.key && /*#__PURE__*/React.createElement("span", {
-    className: "h-4 w-4 text-primary"
+    onClick: () => onPick(it.key),
+    className: "flex w-full items-center justify-between gap-4 whitespace-nowrap rounded-sm px-2 py-2 text-sm font-medium text-popover-foreground hover:bg-accent"
+  }, translate ? tx(it.label) : it.label, current === it.key && /*#__PURE__*/React.createElement("span", {
+    className: "inline-flex h-5 w-4 shrink-0 items-center justify-center text-primary"
   }, Icon.check))));
 }
 function FilterBtn({
@@ -4241,7 +3481,7 @@ function FilterBtn({
     className: 'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md border bg-background px-3 text-sm font-semibold text-foreground transition ' + (full ? 'w-full justify-between ' : 'shrink-0 ') + (active || open ? 'border-ring ring-2 ring-ring/30' : 'border-input hover:bg-accent')
   }, /*#__PURE__*/React.createElement("span", {
     className: full ? 'flex min-w-0 items-center gap-1.5' : 'flex items-center gap-1.5'
-  }, icon && /*#__PURE__*/React.createElement("span", {
+  }, /*#__PURE__*/React.createElement("span", {
     className: "h-4 w-4 shrink-0"
   }, icon), /*#__PURE__*/React.createElement("span", {
     className: full ? 'truncate' : 'max-w-[130px] truncate'
@@ -4250,18 +3490,60 @@ function FilterBtn({
   }, Icon.chevD));
 }
 
-/* Sample 5: everything below the category tabs sits inside one bordered panel that the selected tab opens into */
-function PanelWrap({
-  children
+/* Pill trigger (unchanged) with the list filters' popover in place of the
+   native <select> list, so it opens just below with the same design. */
+function SelectMenu({
+  value,
+  options,
+  onPick,
+  translate = true,
+  ariaLabel,
+  className = ''
 }) {
+  const [open, setOpen] = useStateG(false);
+  const current = options.find(o => o.key === value);
+  const label = current ? translate ? tx(current.label) : current.label : '';
   return /*#__PURE__*/React.createElement("div", {
-    className: "mx-2 flex min-h-0 flex-1 flex-col rounded-t-2xl border border-b-0 border-border bg-background pt-3 shadow-[0_-1px_6px_rgba(0,0,0,.04)]"
-  }, children);
+    className: 'inline-flex items-center ' + className
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "relative inline-block",
+    onClick: e => e.stopPropagation()
+  }, open && /*#__PURE__*/React.createElement("div", {
+    className: "fixed inset-0 z-20",
+    onClick: () => setOpen(false)
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setOpen(v => !v),
+    "aria-label": ariaLabel,
+    style: {
+      width: '7rem'
+    },
+    className: 'relative cursor-pointer rounded-full border bg-card py-1 pl-3 pr-7 text-left text-xs font-bold text-foreground transition-colors hover:bg-accent focus:outline-none ' + (open ? 'border-ring' : 'border-border')
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "block truncate"
+  }, label), /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 24 24",
+    className: "pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2.5",
+    strokeLinecap: "round",
+    strokeLinejoin: "round"
+  }, /*#__PURE__*/React.createElement("path", {
+    d: "m6 9 6 6 6-6"
+  }))), open && /*#__PURE__*/React.createElement(Menu, {
+    items: options,
+    current: value,
+    align: "right",
+    translate: translate,
+    onPick: k => {
+      onPick(k);
+      setOpen(false);
+    }
+  })));
 }
 
 /* ---------- LIST ---------- */
 function ListScreen({
-  sample,
   tab: tabProp,
   setTab,
   openOrder,
@@ -4277,27 +3559,11 @@ function ListScreen({
   const tab = tabProp;
   const [q, setQ] = useStateG('');
   const [sort, setSort] = useStateG('newest');
-  // The selected category (and status filter) survive opening an order and coming back: kept at module level, not in this screen's state
-  const _memo = window.__gradingFilterMemo = window.__gradingFilterMemo || {
-    grader: 'PSA',
-    status: 'all'
-  };
-  const [statusF, _setStatusF] = useStateG(_memo.status);
-  const setStatusF = v => {
-    _memo.status = v;
-    _setStatusF(v);
-  };
-  const filledSlots = useFilledSlots();
-  const [graderF, _setGraderF] = useStateG(_memo.grader); // no "All" category: PSA is the default tab
-  const setGraderF = v => {
-    _memo.grader = v;
-    _setGraderF(v);
-  };
+  const [statusF, setStatusF] = useStateG('all');
   const [menu, setMenu] = useStateG(null);
   const [tip, setTip] = useStateG(null);
   // collapsing search/filter bar: hide while scrolling down the rows, reveal on scroll up
   const scrollRef = React.useRef(null);
-  const barRef = React.useRef(null);
   const lastY = React.useRef(0);
   const [hideBar, setHideBar] = useStateG(false);
   const onListScroll = () => {
@@ -4312,27 +3578,9 @@ function ListScreen({
       lastY.current = y;
       return;
     }
-    // Only collapse the bar if the list will STILL scroll afterwards; otherwise a short
-    // list fits on screen, can't scroll, and the bar would be stuck hidden.
-    const barH = barRef.current ? Math.max(barRef.current.scrollHeight, barRef.current.offsetHeight) : 0;
-    if (y < 8) setHideBar(false);else if (dy > 6) {
-      if (hideBar || max > barH + 64) setHideBar(true);
-    } else if (dy < -6) setHideBar(false);
+    if (y < 8) setHideBar(false);else if (dy > 6) setHideBar(true);else if (dy < -6) setHideBar(false);
     lastY.current = y;
   };
-
-  // Safety net: if the bar is hidden but the list no longer scrolls (e.g. a filter left few rows), bring it back.
-  // The bar collapses with a .3s transition, so the list only reaches its final height afterwards: check again once it has settled.
-  React.useEffect(() => {
-    if (!hideBar) return;
-    const check = () => {
-      const el = scrollRef.current;
-      if (el && el.scrollHeight <= el.clientHeight + 4) setHideBar(false);
-    };
-    check();
-    const t = setTimeout(check, 400);
-    return () => clearTimeout(t);
-  }, [hideBar, graderF, statusF, tab, q]);
 
   // notification → list: clear the orange highlight once its glow has played
   React.useEffect(() => {
@@ -4342,202 +3590,34 @@ function ListScreen({
   }, [highlightId]);
   const base = empty ? [] : gradingOnly ? tab === 'completed' ? ORDERS.filter(o => o.group === 'completed') : [] : ORDERS.filter(o => tab === 'completed' ? o.group === 'completed' : o.group === 'progress');
   let rows = base;
-  if (graderF !== 'all') rows = rows.filter(o => graderOf(o) === graderF);
   if (q.trim()) rows = rows.filter(o => (o.service + ' ' + (o.shipment || '')).toLowerCase().includes(q.toLowerCase()));
-  if (statusF !== 'all') rows = rows.filter(o => {
-    const l = statusLabelOf(o);
-    return l === statusF;
-  });
+  if (statusF !== 'all') rows = rows.filter(o => o.status === statusF);
   rows = rows.slice().sort((a, b) => sort === 'newest' ? Date.parse(b.arrived) - Date.parse(a.arrived) : Date.parse(a.arrived) - Date.parse(b.arrived));
   const filtered = q.trim() || statusF !== 'all';
-  const clearFilters = () => {
-    setQ('');
-    setSort('newest');
-    setStatusF('all');
-    setGraderF('all');
-    setMenu(null);
-  };
-  // A status that doesn't exist for the newly chosen grader would silently give an empty list: reset it.
-  React.useEffect(() => {
-    if (statusF !== 'all' && !statusOptionsFor(graderF, tab).some(f => f.key === statusF)) setStatusF('all');
-  }, [graderF, tab]);
-  const showClear = !!q.trim() || sort !== 'newest' || statusF !== 'all';
-
-  // ---- Sample 2: one "Filters" button + a bottom sheet with full-word options (no truncated dropdowns) ----
-  const statusOpts = statusOptionsFor(graderF, tab).filter(f => f.key !== 'all');
-  const activeCount = (graderF !== 'all' ? 1 : 0) + (statusF !== 'all' ? 1 : 0) + (sort !== 'newest' ? 1 : 0);
-  const chipCls = sel => 'inline-flex h-9 items-center rounded-full border px-3.5 text-[13px] font-bold transition-colors ' + (sel ? 'border-foreground bg-foreground text-background' : 'border-border bg-background text-muted-foreground');
-  const filtersBtn = /*#__PURE__*/React.createElement("button", {
-    onClick: e => {
-      e.stopPropagation();
-      setMenu('sheet');
-    },
-    "aria-label": tx('Filters'),
-    className: 'relative inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border bg-background px-3 text-sm font-semibold text-foreground ' + (activeCount ? 'border-ring ring-2 ring-ring/30' : 'border-input')
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "h-4 w-4"
-  }, Icon.sliders), tx('Filters'), activeCount > 0 && /*#__PURE__*/React.createElement("span", {
-    className: "flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-extrabold text-primary-foreground"
-  }, activeCount));
-  const activeChips = [graderF !== 'all' && [graderF, () => setGraderF('all')], statusF !== 'all' && [tx(statusF), () => setStatusF('all')], sort !== 'newest' && [tx(SORTS.find(x => x.key === sort).label), () => setSort('newest')]].filter(Boolean);
-  const chipsRow = activeChips.length === 0 ? null : /*#__PURE__*/React.createElement("div", {
-    className: "mt-2.5 flex flex-wrap gap-1.5"
-  }, activeChips.map(([l, off]) => /*#__PURE__*/React.createElement("button", {
-    key: l,
-    onClick: e => {
-      e.stopPropagation();
-      off();
-    },
-    className: "inline-flex h-7 items-center gap-1 rounded-full bg-secondary pl-3 pr-2 text-[12px] font-bold text-foreground"
-  }, l, /*#__PURE__*/React.createElement("span", {
-    className: "h-3.5 w-3.5 text-muted-foreground"
-  }, Icon.close))));
-  const sheetEl = !(sample === 'S3' && menu === 'sheet') ? null : /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 z-40 flex flex-col justify-end",
-    onClick: e => {
-      e.stopPropagation();
-      setMenu(null);
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 bg-black/40"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "relative max-h-[85%] overflow-y-auto rounded-t-2xl bg-background px-5 pb-6 pt-3 shadow-2xl",
-    onClick: e => e.stopPropagation()
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "mx-auto mb-3 h-1 w-10 rounded-full bg-border"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "mb-4 flex items-center justify-between"
-  }, /*#__PURE__*/React.createElement("h2", {
-    className: "text-[17px] font-extrabold text-foreground"
-  }, tx('Filters')), /*#__PURE__*/React.createElement("button", {
-    onClick: () => {
-      setGraderF('all');
-      setStatusF('all');
-      setSort('newest');
-    },
-    disabled: !activeCount,
-    className: "text-[13px] font-bold text-primary disabled:opacity-40"
-  }, tx('Reset'))), /*#__PURE__*/React.createElement("div", {
-    className: "mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
-  }, tx('Grading company')), /*#__PURE__*/React.createElement("div", {
-    className: "mb-5 flex flex-wrap gap-2"
-  }, [['all', tx('All')], ['PSA', 'PSA'], ['BGS', 'BGS'], ['CGC', 'CGC']].map(([k, l]) => /*#__PURE__*/React.createElement("button", {
-    key: k,
-    onClick: () => setGraderF(graderF === k ? 'all' : k),
-    className: chipCls(graderF === k)
-  }, l))), /*#__PURE__*/React.createElement("div", {
-    className: "mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
-  }, tx('Status')), /*#__PURE__*/React.createElement("div", {
-    className: "mb-5 flex flex-wrap gap-2"
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setStatusF('all'),
-    className: chipCls(statusF === 'all')
-  }, tx('All Statuses')), statusOpts.map(f => /*#__PURE__*/React.createElement("button", {
-    key: f.key,
-    onClick: () => setStatusF(statusF === f.key ? 'all' : f.key),
-    className: chipCls(statusF === f.key)
-  }, tx(f.label)))), /*#__PURE__*/React.createElement("div", {
-    className: "mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
-  }, tx('Sort by')), /*#__PURE__*/React.createElement("div", {
-    className: "mb-6 flex flex-wrap gap-2"
-  }, SORTS.map(x => /*#__PURE__*/React.createElement("button", {
-    key: x.key,
-    onClick: () => setSort(sort === x.key ? 'newest' : x.key),
-    className: chipCls(sort === x.key)
-  }, tx(x.label)))), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setMenu(null),
-    className: "flex h-12 w-full items-center justify-center rounded-md bg-primary text-[15px] font-bold text-primary-foreground"
-  }, rows.length === 1 ? tx('Show 1 order') : tx('Show') + ' ' + rows.length + ' ' + tx('orders'))));
-  const s5 = sample === 'S5' && !empty;
-  const folderTabs = !s5 ? null : /*#__PURE__*/React.createElement("div", {
-    role: "tablist",
-    "aria-label": tx('Grading company'),
-    className: "flex gap-1 px-2 pt-1"
-  }, [['all', tx('All')], ['PSA', 'PSA'], ['BGS', 'BGS'], ['CGC', 'CGC']].map(([k, l]) => {
-    const sel = graderF === k;
-    return /*#__PURE__*/React.createElement("button", {
-      key: k,
-      role: "tab",
-      "aria-selected": sel,
-      onClick: e => {
-        e.stopPropagation();
-        setGraderF(k);
-        setMenu(null);
-      },
-      className: 'relative h-10 flex-1 rounded-t-xl border border-b-0 text-[13px] font-bold transition-colors ' + (sel ? 'z-10 -mb-px border-border border-t-2 border-t-primary bg-background text-foreground' : 'mt-1.5 h-[34px] border-transparent bg-muted/60 text-muted-foreground hover:text-foreground')
-    }, l);
-  }));
   return /*#__PURE__*/React.createElement("div", {
-    className: "relative flex h-full flex-col " + (s5 ? "bg-muted/40" : "bg-background"),
+    className: "flex h-full flex-col bg-background",
     onClick: () => {
       if (menu) setMenu(null);
       if (tip) setTip(null);
     }
   }, /*#__PURE__*/React.createElement("header", {
     className: "flex items-center justify-between px-5 pt-2 pb-4"
-  }, sample === 'S4' ? /*#__PURE__*/React.createElement("div", {
-    className: "relative min-w-0",
-    onClick: e => e.stopPropagation()
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setMenu(menu === 'title' ? null : 'title'),
-    "aria-haspopup": "listbox",
-    "aria-expanded": menu === 'title',
-    className: 'flex w-[212px] items-center justify-between gap-2 rounded-full border bg-background py-1 pl-4 pr-1 text-xl font-extrabold tracking-tight text-foreground transition ' + (menu === 'title' ? 'border-ring ring-2 ring-ring/30' : 'border-input hover:bg-accent')
-  }, /*#__PURE__*/React.createElement("span", null, graderF === 'all' ? tx('Grading Orders') : graderF + ' ' + tx('Orders')), /*#__PURE__*/React.createElement("span", {
-    className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "h-4 w-4 transition-transform " + (menu === 'title' ? 'rotate-180' : '')
-  }, Icon.chevD))), menu === 'title' && /*#__PURE__*/React.createElement(Menu, {
-    items: [{
-      key: 'all',
-      label: 'All graders'
-    }, {
-      key: 'PSA',
-      label: 'PSA'
-    }, {
-      key: 'BGS',
-      label: 'BGS'
-    }, {
-      key: 'CGC',
-      label: 'CGC'
-    }],
-    current: graderF,
-    reset: 'all',
-    onPick: k => {
-      setGraderF(k);
-      setMenu(null);
-    }
-  })) : /*#__PURE__*/React.createElement("h1", {
+  }, /*#__PURE__*/React.createElement("h1", {
     className: "text-2xl font-extrabold tracking-tight text-foreground"
   }, tx('Grading Orders')), /*#__PURE__*/React.createElement("div", {
     className: "flex items-center gap-2"
   }, /*#__PURE__*/React.createElement(IconBtn, {
     dot: unread > 0,
-    onClick: openNotifs,
-    "data-tour": "notifs"
-  }, Icon.bell), /*#__PURE__*/React.createElement("span", {
-    "data-tour": "account",
-    className: "inline-flex rounded-full"
-  }, /*#__PURE__*/React.createElement(Avatar, {
+    onClick: openNotifs
+  }, Icon.bell), /*#__PURE__*/React.createElement(Avatar, {
     onClick: openAccount
-  })))), folderTabs, /*#__PURE__*/React.createElement(s5 ? PanelWrap : React.Fragment, null, !empty && /*#__PURE__*/React.createElement("div", {
-    ref: barRef,
+  }))), !empty && /*#__PURE__*/React.createElement("div", {
     style: {
       maxHeight: hideBar ? 0 : 320,
       opacity: hideBar ? 0 : 1,
-      marginTop: -10,
-      position: 'relative',
-      zIndex: 5,
       overflow: menu ? 'visible' : 'hidden',
       transition: 'max-height .3s ease, opacity .25s ease'
     }
-  }, sample !== 'S2' && sample !== 'S3' && sample !== 'S4' && sample !== 'S5' && /*#__PURE__*/React.createElement("div", {
-    className: "px-5 pb-3 pt-2.5"
-  }, /*#__PURE__*/React.createElement(GraderFilter, {
-    value: graderF,
-    onChange: setGraderF
-  })), /*#__PURE__*/React.createElement("div", {
-    "data-tour": "tabs"
   }, /*#__PURE__*/React.createElement(Tabs, {
     value: tab,
     onChange: t => {
@@ -4548,17 +3628,11 @@ function ListScreen({
     tabs: gradingOnly ? TABS.map(t => ({
       ...t,
       count: t.key === 'completed' ? ORDERS.filter(o => o.group === 'completed').length : 0
-    })) : TABS.map(t => ({
-      ...t,
-      count: ORDERS.filter(o => (t.key === 'completed' ? o.group === 'completed' : o.group === 'progress') && (graderF === 'all' || graderOf(o) === graderF)).length
-    }))
-  })), (!gradingOnly || tab === 'completed') && /*#__PURE__*/React.createElement("div", {
-    className: "px-5 pb-3",
-    "data-tour": "filters"
+    })) : TABS_WITH_COUNTS
+  }), (!gradingOnly || tab === 'completed') && /*#__PURE__*/React.createElement("div", {
+    className: "px-5 pb-3"
   }, /*#__PURE__*/React.createElement("div", {
-    className: sample === 'S3' ? "flex items-center gap-2" : ""
-  }, /*#__PURE__*/React.createElement("div", {
-    className: sample === 'S3' ? "relative flex min-w-0 flex-1 items-center" : "relative flex items-center"
+    className: "relative flex items-center"
   }, /*#__PURE__*/React.createElement("span", {
     className: "pointer-events-none absolute left-3 h-4 w-4 text-muted-foreground"
   }, Icon.search), /*#__PURE__*/React.createElement("input", {
@@ -4566,39 +3640,11 @@ function ListScreen({
     onChange: e => setQ(e.target.value),
     placeholder: tx('Search by service name'),
     className: "h-10 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm font-medium text-foreground placeholder:font-normal placeholder:text-muted-foreground focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
-  })), sample === 'S3' && filtersBtn), sample === 'S3' ? null : /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("div", {
     className: "relative mt-2.5 flex gap-2",
     onClick: e => e.stopPropagation()
-  }, sample === 'S2' && /*#__PURE__*/React.createElement("div", {
-    className: "relative min-w-0 flex-1"
-  }, /*#__PURE__*/React.createElement(FilterBtn, {
-    full: true,
-    label: graderF === 'all' ? tx('All graders') : graderF,
-    active: graderF !== 'all',
-    open: menu === 'grader',
-    onClick: () => setMenu(menu === 'grader' ? null : 'grader')
-  }), menu === 'grader' && /*#__PURE__*/React.createElement(Menu, {
-    items: [{
-      key: 'all',
-      label: 'All graders'
-    }, {
-      key: 'PSA',
-      label: 'PSA'
-    }, {
-      key: 'BGS',
-      label: 'BGS'
-    }, {
-      key: 'CGC',
-      label: 'CGC'
-    }],
-    current: graderF,
-    reset: 'all',
-    onPick: k => {
-      setGraderF(k);
-      setMenu(null);
-    }
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "relative min-w-0 flex-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "relative flex-1"
   }, /*#__PURE__*/React.createElement(FilterBtn, {
     icon: Icon.sort,
     full: true,
@@ -4609,31 +3655,28 @@ function ListScreen({
   }), menu === 'sort' && /*#__PURE__*/React.createElement(Menu, {
     items: SORTS,
     current: sort,
-    reset: 'newest',
     onPick: k => {
       setSort(k);
       setMenu(null);
     }
   })), /*#__PURE__*/React.createElement("div", {
-    className: "relative min-w-0 flex-1",
-    "data-tour": "status"
+    className: "relative flex-1"
   }, /*#__PURE__*/React.createElement(FilterBtn, {
     icon: Icon.sliders,
     full: true,
-    label: statusF === 'all' ? tx('Status') : tx(statusF),
+    label: statusF === 'all' ? tx('Status') : tx(PIPELINE[STEP_INDEX[statusF]].label),
     active: statusF !== 'all',
     open: menu === 'status',
     onClick: () => setMenu(menu === 'status' ? null : 'status')
   }), menu === 'status' && /*#__PURE__*/React.createElement(Menu, {
-    items: statusOptionsFor(graderF, tab),
-    right: true,
+    items: tab === 'completed' ? COMPLETED_STATUS_FILTERS : STATUS_FILTERS,
+    align: "right",
     current: statusF,
-    reset: 'all',
     onPick: k => {
       setStatusF(k);
       setMenu(null);
     }
-  }))), sample === 'S3' && chipsRow)), /*#__PURE__*/React.createElement("div", {
+  }))))), /*#__PURE__*/React.createElement("div", {
     className: "no-scrollbar flex-1 space-y-2.5 overflow-y-auto px-5 pb-8",
     ref: scrollRef,
     onScroll: onListScroll
@@ -4646,78 +3689,70 @@ function ListScreen({
     title: tab === 'completed' ? tx('No orders ready for pickup yet') : tx('No orders in progress'),
     body: tab === 'completed' ? tx('Graded cards ready for collection will appear here.') : tx('Submit cards for grading and track their progress here.')
   })), rows.map(o => {
-    const pct = Math.round(progressForOrder(o) * 100);
-    const oReady = !o.itemsPending && (o.items.some(it => it.grade || it.img || it.slab) || graderOf(o) !== 'PSA' && !isOrderPreDetail(o));
+    const pct = Math.round(progressFor(o.status) * 100);
+    const oReady = o.items.some(it => it.grade || it.img || it.slab);
     const preDetail = isOrderPreDetail(o);
     return /*#__PURE__*/React.createElement("button", {
       key: o.id,
-      "data-tour": o === rows.find(x => !isOrderPreDetail(x)) ? 'order' : o === rows.find(x => isOrderPreDetail(x)) ? 'order-early' : undefined,
-      onClick: () => preDetail ? window.toast(preDetailMsg(o), 'primary') : openOrder(o.id),
+      onClick: () => preDetail ? window.toast(getOrderDetailBlockedToastMessage(o), 'primary') : openOrder(o.id),
       className: 'group flex w-full items-center gap-4 rounded-lg border border-border bg-[#F5F6F8] p-3 text-left transition-colors dark:bg-card ' + (highlightId === o.id ? 'notif-glow ' : '') + (preDetail ? 'active:scale-[.995]' : 'hover:border-foreground/15 hover:bg-accent/40 active:scale-[.995]')
-    }, graderOf(o) !== 'BGS' && (o.group === 'completed' && graderOf(o) === 'PSA' || graderOf(o) === 'CGC' && gradesReadyFor(o) && isGraded(o.items[0]) || o.detailV2 && isGraded(o.items[0])) ? /*#__PURE__*/React.createElement(Slab, {
+    }, o.group === 'completed' ? /*#__PURE__*/React.createElement(Slab, {
       item: o.items[0],
       className: "h-[84px] w-[60px] shrink-0 shadow-sm",
       hideNotes: true
-    }) : graderOf(o) === 'BGS' || !o.items[0].img && !filledSlots[slotId(o.items[0].cert)] ? /*#__PURE__*/React.createElement(OrderEmptyThumb, null) : /*#__PURE__*/React.createElement(CardImage, {
-      brand: graderOf(o) === 'CGC' ? 'CGC' : undefined,
+    }) : /*#__PURE__*/React.createElement(CardImage, {
       cert: o.items[0].cert,
       category: o.category,
       src: o.items[0].img,
       className: "h-[84px] w-[60px] shrink-0 shadow-sm"
     }), /*#__PURE__*/React.createElement("div", {
-      className: "min-w-0 flex-1" + (preDetail ? " opacity-50" : "")
+      className: "min-w-0 flex-1"
     }, /*#__PURE__*/React.createElement("div", {
       className: "flex items-start justify-between gap-2.5"
     }, /*#__PURE__*/React.createElement("div", {
-      className: "flex min-w-0 items-center gap-2 text-[15px] font-semibold leading-tight text-foreground"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "truncate"
-    }, tx(o.service)), graderF === 'all' && /*#__PURE__*/React.createElement(GraderTag, {
-      g: graderOf(o)
-    }))), /*#__PURE__*/React.createElement("div", {
-      className: "mt-1 text-xs font-medium text-muted-foreground " + (o.detailV2 ? "leading-snug" : "truncate whitespace-nowrap"),
+      className: "min-w-0 truncate text-[15px] font-semibold leading-tight text-foreground"
+    }, tx(o.service))), /*#__PURE__*/React.createElement("div", {
+      className: "mt-1 truncate whitespace-nowrap text-xs font-medium text-muted-foreground",
       style: {
         fontSize: "13px"
       }
     }, (o.shipment || tx(o.category)) + (oReady ? ' · ' + o.itemCount + ' ' + tx(o.itemCount === 1 ? 'item' : 'items') : '')), preDetail && /*#__PURE__*/React.createElement("div", {
-      className: "mt-2"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "flex"
+      className: "mt-2 flex"
     }, /*#__PURE__*/React.createElement(Badge, {
       intent: "neutral",
       className: "shrink-0"
-    }, tx(statusLabelOf(o))))), !preDetail && o.group !== 'completed' && /*#__PURE__*/React.createElement("div", {
+    }, preDetailStatusLabel(o))), !preDetail && o.group !== 'completed' && /*#__PURE__*/React.createElement("div", {
       className: "mt-2.5"
     }, /*#__PURE__*/React.createElement("div", {
       className: "flex"
     }, /*#__PURE__*/React.createElement(Badge, {
-      intent: statusIntentFor(o),
+      intent: statusIntent(o.status),
       className: "shrink-0"
-    }, tx(statusLabelOf(o)))), /*#__PURE__*/React.createElement("div", {
+    }, tx(PIPELINE[STEP_INDEX[o.status]].label))), /*#__PURE__*/React.createElement("div", {
       className: "mt-2"
     }, /*#__PURE__*/React.createElement(Progress, {
       value: pct
-    })), graderOf(o) === 'CGC' ? null : /*#__PURE__*/React.createElement("div", {
+    })), /*#__PURE__*/React.createElement("div", {
       className: "mt-2.5 text-[13px] font-medium leading-snug text-muted-foreground"
-    }, tx(o.listDateLabel || 'Estimated completion'), ": ", /*#__PURE__*/React.createElement("span", {
+    }, tx('Est. Completion'), ": ", /*#__PURE__*/React.createElement("span", {
       className: "font-semibold text-foreground"
-    }, o.listDate || o.est))), o.group === 'completed' && /*#__PURE__*/React.createElement("div", {
+    }, o.est))), o.group === 'completed' && /*#__PURE__*/React.createElement("div", {
       className: "mt-2.5"
     }, /*#__PURE__*/React.createElement("div", {
       className: "flex"
     }, /*#__PURE__*/React.createElement(Badge, {
-      intent: statusIntentFor(o),
+      intent: statusIntent(o.status),
       className: "shrink-0"
-    }, tx(statusLabelOf(o)))), /*#__PURE__*/React.createElement("div", {
+    }, tx(PIPELINE[STEP_INDEX[o.status]].label))), /*#__PURE__*/React.createElement("div", {
       className: "mt-2.5 text-[13px] font-medium leading-snug text-muted-foreground"
     }, tx('Completion date'), ": ", /*#__PURE__*/React.createElement("span", {
       className: "font-semibold text-foreground"
     }, o.completedOn)))), !preDetail && /*#__PURE__*/React.createElement("span", {
       className: "h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
     }, Icon.chevR));
-  }), rows.length > 0 && /*#__PURE__*/React.createElement("p", {
-    className: "pb-3 pt-2 text-center text-[12px] font-medium text-muted-foreground"
-  }, tx("You've reached the end of your grading orders.")))), (empty || gradingOnly && tab === 'progress') && /*#__PURE__*/React.createElement("div", {
+  })), rows.length > 0 && /*#__PURE__*/React.createElement("p", {
+    className: "pb-3 text-center text-[12px] font-medium text-muted-foreground"
+  }, tx("You've reached the end of your grading orders.")), (empty || gradingOnly && tab === 'progress') && /*#__PURE__*/React.createElement("div", {
     className: "shrink-0 border-t border-border px-5 pt-3 pb-5"
   }, /*#__PURE__*/React.createElement("a", {
     href: "https://hobbyxstore.com/pages/hobbyx-grading-submission-services",
@@ -4730,125 +3765,7 @@ function ListScreen({
     className: "mt-1.5 flex items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground"
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-3 w-3"
-  }, Icon.external), tx('Opens the HobbyX website in your browser'))), sheetEl);
-}
-
-/* ---------- BGS / CGC TEXT ITEM ROWS (B-2, B-3, B-4, C-3, I-1..I-4) ---------- */
-function bgsSubs(g) {
-  const a = [['Centering', g.centering], ['Corners', g.corners], ['Edges', g.edges], ['Surface', g.surface]];
-  if (g.auto) a.push(['Autograph', g.auto]);
-  return a;
-}
-// Same grade tiles as the PSA card detail: "Card Grade / BGS 9.5 / GEM MINT", then the four sub-grades (+ autograph) as matching tiles
-const BGS_LABEL = {
-  '10': 'PRISTINE',
-  '9.5': 'GEM MINT',
-  '9': 'MINT',
-  '8.5': 'NM-MT+',
-  '8': 'NM-MT',
-  '7.5': 'NM+',
-  '7': 'NM'
-};
-function BgsGrades({
-  g
-}) {
-  if (!g) return null;
-  const tile = (k, v, sub, key) => /*#__PURE__*/React.createElement("div", {
-    key: key,
-    className: "flex flex-1 flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-4 text-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
-  }, tx(k)), /*#__PURE__*/React.createElement("div", {
-    className: "text-[28px] font-extrabold leading-none text-foreground"
-  }, v), sub ? /*#__PURE__*/React.createElement("div", {
-    className: "text-[13px] font-semibold uppercase tracking-wide text-muted-foreground"
-  }, sub) : null);
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "mt-3 flex items-stretch justify-center gap-2.5"
-  }, tile('Card Grade', 'BGS ' + g.overall, BGS_LABEL[g.overall] || '', 'o'), g.auto && tile('Autograph', 'AUTO ' + g.auto, 'BGS', 'a')));
-}
-// One text row styled like the PSA items row (no thumbnail: BGS has no images; CGC has none until Completing)
-function ItemTextRow({
-  it,
-  order,
-  showGrades,
-  onClick
-}) {
-  const bgs = graderOf(order) === 'BGS';
-  const title = bgs ? it.setName + ' ' + (it.player || '') : it.name;
-  const g = bgs && showGrades ? it.bgs : null;
-  return /*#__PURE__*/React.createElement("button", {
-    onClick: onClick,
-    className: "block w-full rounded-lg border border-border bg-card p-3 text-left"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "text-xs font-medium text-muted-foreground"
-  }, "#", it.cert), /*#__PURE__*/React.createElement("div", {
-    className: "mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-foreground"
-  }, title), g && /*#__PURE__*/React.createElement("div", {
-    className: "mt-1 text-sm font-bold text-foreground"
-  }, "BGS ", g.overall, " ", /*#__PURE__*/React.createElement("span", {
-    className: "font-semibold text-muted-foreground"
-  }, '\u00B7 ' + bgsSubs(g).map(([k, v]) => tx(k) + ' ' + v).join(' \u00B7 '))));
-}
-// Same horizontal strip as the PSA preview, with card-shaped (5:7) text tiles instead of images
-function ItemTextStrip({
-  order,
-  items,
-  moreCount,
-  showGrades,
-  onOpen
-}) {
-  const bgs = graderOf(order) === 'BGS';
-  return /*#__PURE__*/React.createElement("div", {
-    className: "no-scrollbar -mx-5 flex items-stretch gap-2.5 overflow-x-auto px-5 pb-1"
-  }, items.map(it => bgs ? /*#__PURE__*/React.createElement("button", {
-    key: it.cert,
-    onClick: onOpen,
-    className: "h-[92px] w-[66px] shrink-0 rounded-[8px] border border-[#D6CAA9] bg-[#E2DAC6] text-left shadow-sm transition-transform active:scale-95",
-    "aria-label": it.setName + ' ' + (it.player || '')
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex h-full w-full items-center justify-center overflow-hidden rounded-[6px] bg-[radial-gradient(ellipse_at_center,#FAF7F1_0%,#EFE8DA_48%,#E2DAC6_100%)]"
-  }, /*#__PURE__*/React.createElement("img", {
-    src: "assets/bgs-logo-gold.png",
-    alt: "",
-    draggable: false,
-    className: "pointer-events-none w-[40px] max-w-none"
-  }))) : /*#__PURE__*/React.createElement("button", {
-    key: it.cert,
-    onClick: onOpen,
-    className: "shrink-0 transition-transform active:scale-95"
-  }, /*#__PURE__*/React.createElement(CardImage, {
-    cert: it.cert,
-    category: it.category,
-    src: it.img,
-    brand: "CGC",
-    className: "h-[92px] w-[66px] shadow-sm"
-  }))), moreCount > 0 && /*#__PURE__*/React.createElement("button", {
-    onClick: onOpen,
-    className: "h-[92px] flex w-[66px] shrink-0 flex-col items-center justify-center rounded-[10px] border border-dashed border-border bg-muted/60 text-center transition-colors hover:bg-muted"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-sm font-extrabold text-foreground"
-  }, "+", moreCount), /*#__PURE__*/React.createElement("span", {
-    className: "text-[10px] font-semibold text-muted-foreground"
-  }, tx('more'))), /*#__PURE__*/React.createElement("div", {
-    className: "w-1 shrink-0"
-  }));
-}
-function ItemTextList({
-  order,
-  items,
-  showGrades,
-  onOpen
-}) {
-  return /*#__PURE__*/React.createElement("div", {
-    className: "space-y-2"
-  }, items.map(it => /*#__PURE__*/React.createElement(ItemTextRow, {
-    key: it.cert,
-    it: it,
-    order: order,
-    showGrades: showGrades,
-    onClick: onOpen
-  })));
+  }, Icon.external), tx('Opens the HobbyX website in your browser'))));
 }
 
 /* ---------- DETAIL ---------- */
@@ -4863,82 +3780,89 @@ function DetailScreen({
 }) {
   const completed = order.group === 'completed';
   // Grades become revealable once the order reaches "Grades Ready" (ready → completing → complete)
-  // BGS: grades from Grades Ready. CGC: grades/images/reveal only from Completing (C-3). PSA unchanged.
-  const gradesReady = gradesReadyFor(order);
-  const grader = graderOf(order);
-  const textMode = isTextMode(order);
-  const revealEligible = grader === 'PSA' ? gradesReady : grader === 'CGC' && gradesReady && order.items.some(it => it.img && !it.ineligible);
+  const gradesReady = STEP_INDEX[order.status] >= STEP_INDEX.ready;
   const PREVIEW = 4;
   const previewItems = order.items.slice(0, PREVIEW);
   const moreCount = order.itemCount - previewItems.length;
-  const canViewAll = !(revealEligible && !revealed);
-  const imagesReady = textMode ? !order.itemsPending && order.items.length > 0 : !order.itemsPending && order.items.some(it => it.grade || it.img || it.slab);
-  const v2 = !!order.detailV2;
+  const canViewAll = !(gradesReady && !revealed);
+  const imagesReady = order.items.some(it => it.grade || it.img || it.slab);
   const [tip, setTip] = useStateG(false);
   const [confirmSkip, setConfirmSkip] = useStateG(false);
+  // Invoices sit behind an auth gate — password, or Face/Touch ID when the
+  // "Biometrics for Invoices" preference is on (Account → Preferences).
   const [showInvoice, setShowInvoice] = useStateG(false);
   const [showAuthGate, setShowAuthGate] = useStateG(false);
   const [gatePw, setGatePw] = useStateG('');
   const [gatePwErr, setGatePwErr] = useStateG(false);
   const [bioPhase, setBioPhase] = useStateG('idle');
-  const [bioError, setBioError] = useStateG(false);
+  const [bioLastError, setBioLastError] = useStateG(null);
+  const [bioAttemptCount, setBioAttemptCount] = useStateG(0);
+  const [bioPasswordOnly, setBioPasswordOnly] = useStateG(false);
   const bioBusy = bioPhase !== 'idle';
-  const bioEnabled = typeof localStorage !== 'undefined' && localStorage.getItem('hobbyx_bio_invoices') !== '0';
-  const invoiceList = React.useMemo(function () {
-    if (order.invoices) return order.invoices;
-    var seed = 0;
-    var s = order.id || '';
-    for (var k = 0; k < s.length; k++) seed = seed * 31 + s.charCodeAt(k) >>> 0;
-    var rand = function () {
-      seed = seed * 1103515245 + 12345 >>> 0;
-      return seed / 4294967296;
-    };
-    var total = order.itemCount || 1;
-    var n = Math.min(4, Math.max(1, total), Math.floor(rand() * 4) + 1);
-    var cuts = [];
-    var remaining = total;
-    for (var i = 0; i < n - 1; i++) {
-      var share = Math.max(1, Math.min(remaining - (n - i - 1), Math.round(remaining / (n - i) * (0.5 + rand()))));
-      cuts.push(share);
-      remaining -= share;
-    }
-    cuts.push(remaining);
-    return cuts.map(function (cards, ix) {
-      return {
-        inv: 'H' + String(Math.floor(rand() * 900000) + 100000).padStart(6, '0'),
-        cards: cards
-      };
-    });
-  }, [order.id, order.itemCount]);
-  const openInvoiceGate = function () {
+  const bioEnabled = readBioInvoicesPref();
+  const bioAvailability = getInvoiceBiometricAvailability();
+  const canUseBiometrics = bioAvailability.canUseBiometrics;
+  const showBiometricButton = canUseBiometrics && bioEnabled && !bioPasswordOnly;
+  const bioMethod = bioMethodLabel();
+  const invoiceList = order.invoices && order.invoices.length > 0 ? order.invoices : [];
+  const completionMessage = completed ? gradingStatusMessage(order) : '';
+  const openInvoiceGate = () => {
     setGatePw('');
     setGatePwErr(false);
-    setBioError(false);
+    setBioLastError(null);
+    setBioAttemptCount(0);
+    setBioPasswordOnly(false);
     setShowAuthGate(true);
   };
-  const submitGatePw = function () {
+  const unlockInvoices = () => {
+    setShowAuthGate(false);
+    setShowInvoice(true);
+  };
+  const submitGatePw = () => {
     if (gatePw === 'Test@123') {
-      setShowAuthGate(false);
-      setShowInvoice(true);
+      unlockInvoices();
     } else setGatePwErr(true);
   };
-  const tryBiometrics = function () {
-    setBioError(false);
+  const tryBiometrics = () => {
+    if (bioPasswordOnly) return;
+    setBioLastError(null);
     setBioPhase('scanning');
-    setTimeout(function () {
-      var ok = Math.random() > 0.15;
+    setTimeout(() => {
+      const ok = Math.random() > 0.15;
       setBioPhase(ok ? 'success' : 'failed');
-      setTimeout(function () {
+      setTimeout(() => {
         setBioPhase('idle');
         if (ok) {
-          setShowAuthGate(false);
-          setShowInvoice(true);
+          unlockInvoices();
         } else {
-          setBioError(true);
+          const nextAttempt = bioAttemptCount + 1;
+          setBioAttemptCount(nextAttempt);
+          if (nextAttempt >= 3) {
+            setBioPasswordOnly(true);
+            setBioLastError(tx('Use your account password to continue.'));
+          } else {
+            setBioLastError(txVars('{{method}} didn\'t match. Try again.', {
+              method: bioMethod
+            }));
+          }
         }
       }, ok ? 700 : 900);
     }, 1100);
   };
+  const enableBiometricsFromGate = () => {
+    writeBioInvoicesPref(true);
+    tryBiometrics();
+  };
+  const bioAutoTriggeredRef = React.useRef(false);
+  React.useEffect(function () {
+    if (!showAuthGate) {
+      bioAutoTriggeredRef.current = false;
+      return;
+    }
+    if (!bioEnabled || bioBusy || bioAutoTriggeredRef.current || !canUseBiometrics || bioPasswordOnly) return;
+    bioAutoTriggeredRef.current = true;
+    tryBiometrics();
+  }, [showAuthGate, bioEnabled, bioBusy, canUseBiometrics, bioPasswordOnly]);
   // View all is always available once images are ready. If grades aren't revealed
   // yet, confirm that the user wants to skip the reveal before jumping to the list.
   const handleViewAll = () => {
@@ -4954,7 +3878,10 @@ function DetailScreen({
     openItems();
   };
   const _cd = order.completedOn ? new Date(order.completedOn) : null;
-  const _ed = order.est ? new Date(order.est) : null;
+  // `est` is now a human-readable range, so the behind/ahead maths reads the
+  // authoritative single date from `estDate` (older completed orders still
+  // carry a plain single-date `est`).
+  const _ed = order.estDate ? new Date(order.estDate + 'T00:00:00') : order.est ? new Date(order.est) : null;
   const daysEarly = _cd && _ed ? Math.round((_ed - _cd) / 86400000) : 0;
   const aheadOfSchedule = completed && daysEarly > 0;
   const behind = !completed && !isOrderPreDetail(order) && _ed && _ed < TODAY;
@@ -4966,7 +3893,7 @@ function DetailScreen({
     if (el) setShowHdrTitle(el.scrollTop > 30);
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "flex h-full flex-col bg-background"
+    className: "relative flex h-full flex-col bg-background"
   }, /*#__PURE__*/React.createElement(AppBar, {
     onBack: goBack,
     title: /*#__PURE__*/React.createElement("span", {
@@ -4983,37 +3910,34 @@ function DetailScreen({
     className: "text-[26px] font-extrabold leading-tight tracking-tight text-foreground"
   }, tx(order.service)), /*#__PURE__*/React.createElement("div", {
     className: "mt-1.5 text-[15px] font-semibold text-primary"
-  }, order.shipment || tx(order.category)), /*#__PURE__*/React.createElement("button", {
-    "data-tour": "invoices",
+  }, order.shipment || tx(order.category)), invoiceList.length > 0 && /*#__PURE__*/React.createElement("button", {
     onClick: openInvoiceGate,
-    className: "mt-5 flex w-full items-center gap-3 rounded-xl border border-border bg-card px-4 py-2 text-left transition-colors hover:bg-accent/40 active:scale-[.99]"
+    className: "mt-4 flex w-full items-center gap-3 rounded-lg border border-border bg-card px-4 py-2.5 text-left shadow-sm transition active:scale-[.99] active:bg-accent/40",
+    "aria-label": invoiceEntryTitle(invoiceList.length) + ', ' + invoiceSummaryLabel(invoiceList.length)
   }, /*#__PURE__*/React.createElement("span", {
-    className: "flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-secondary text-primary",
-    "aria-hidden": "true"
+    className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-primary"
   }, /*#__PURE__*/React.createElement("span", {
-    className: "h-4 w-4"
-  }, Icon.receipt)), /*#__PURE__*/React.createElement("span", {
-    className: "flex-1 text-[15px] font-semibold text-foreground"
-  }, tx(invoiceList.length === 1 ? 'Invoice' : 'Invoices')), /*#__PURE__*/React.createElement("span", {
-    className: "flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground",
-    "aria-label": invoiceList.length + ' ' + tx('Invoices')
+    className: "h-[18px] w-[18px]"
+  }, Icon.doc)), /*#__PURE__*/React.createElement("span", {
+    className: "flex-1 text-base font-semibold text-foreground"
+  }, invoiceEntryTitle(invoiceList.length)), /*#__PURE__*/React.createElement("span", {
+    className: "flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground"
   }, invoiceList.length), /*#__PURE__*/React.createElement("span", {
-    className: "h-4 w-4 text-muted-foreground",
-    "aria-hidden": "true"
-  }, Icon.chevR)), !completed && !order.hideTurnaround && /*#__PURE__*/React.createElement("div", {
+    className: "h-4 w-4 text-muted-foreground"
+  }, Icon.chevR)), !completed && /*#__PURE__*/React.createElement("div", {
     className: "relative mt-4 rounded-lg border border-border bg-card"
   }, /*#__PURE__*/React.createElement("div", {
-    className: grader === 'CGC' ? 'grid grid-cols-1' : 'grid grid-cols-2 divide-x divide-border'
+    className: "grid grid-cols-2 divide-x divide-border"
   }, /*#__PURE__*/React.createElement("div", {
-    className: grader === 'CGC' ? "flex items-center justify-between gap-3 px-4 py-3.5" : "px-4 py-3"
+    className: "px-4 py-3"
   }, /*#__PURE__*/React.createElement("div", {
-    className: (grader === 'CGC' ? "" : "flex min-h-[26px] items-start ") + "text-[11px] font-semibold uppercase leading-tight tracking-wider text-muted-foreground"
+    className: "flex min-h-[26px] items-start text-[11px] font-semibold uppercase leading-tight tracking-wider text-muted-foreground"
   }, tx('Business Turnaround Days')), /*#__PURE__*/React.createElement("div", {
-    className: (grader === 'CGC' ? "" : "mt-1.5 ") + "text-sm font-semibold text-foreground"
-  }, order.turnaround || order.estDays)), /*#__PURE__*/React.createElement("div", {
-    className: 'relative px-4 py-3' + (grader === 'CGC' ? ' hidden' : '')
+    className: "mt-1.5 text-sm font-semibold text-foreground"
+  }, order.turnaround || turnaroundRange(order.estDays))), /*#__PURE__*/React.createElement("div", {
+    className: "relative px-4 py-3"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex min-h-[26px] items-start pr-7 text-[11px] font-semibold uppercase leading-tight tracking-wider text-muted-foreground",
+    className: "min-h-[26px] pr-8 text-[11px] font-semibold uppercase leading-tight tracking-wider text-muted-foreground",
     style: {
       whiteSpace: 'pre-line'
     }
@@ -5023,29 +3947,32 @@ function DetailScreen({
     role: "button",
     tabIndex: 0,
     "aria-label": tx('About this date'),
-    "data-tour": "esttip",
     onClick: () => setTip(v => !v),
-    className: "absolute right-1.5 top-1.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-muted active:bg-muted"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "block h-[18px] w-[18px] text-muted-foreground"
+    className: 'absolute right-1.5 top-1.5 flex h-8 w-8 cursor-pointer items-center justify-center overflow-hidden rounded-md transition-colors ' + (behind ? '' : 'hover:bg-muted active:bg-muted')
+  }, behind && /*#__PURE__*/React.createElement("span", {
+    className: "hx-eta-info-pulse",
+    "aria-hidden": true
+  }), /*#__PURE__*/React.createElement("span", {
+    className: 'relative block h-[18px] w-[18px] ' + (behind ? 'text-primary' : 'text-muted-foreground')
   }, Icon.help)), tip && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "fixed inset-0 z-20",
     onClick: () => setTip(false)
   }), /*#__PURE__*/React.createElement("div", {
     className: "absolute right-3 top-full z-30 mt-1.5 w-[228px] rounded-xl bg-neutral-800 p-3.5 text-[12px] font-medium leading-relaxed text-white shadow-xl dark:bg-neutral-700"
-  }, tx('Estimated completion date is calculated based your service level and its turnaround time in number of business days. The date will calculate once your order is entered into the grading company\u2019s system and is not guaranteed.'))))), order.delayNote && /*#__PURE__*/React.createElement("div", {
-    role: "status",
-    className: "-mx-px -mb-px rounded-lg border border-primary bg-orange-50 px-4 py-3 text-[14px] font-semibold leading-snug text-orange-700 dark:bg-[#2a1608] dark:text-primary"
-  }, tx(order.delayNote))), completed && /*#__PURE__*/React.createElement("div", {
-    className: "mt-4 flex items-center gap-1.5",
-    "data-tour": "pickup"
-  }, /*#__PURE__*/React.createElement("span", {
+  }, tx('Estimated completion date is calculated based your service level and its turnaround time in number of business days. The date will calculate once your order is entered into PSA Grading system and is not guaranteed.')))))), behind && /*#__PURE__*/React.createElement("div", {
+    className: "hx-delay-banner mt-4 rounded-lg border px-4 py-3"
+  }, /*#__PURE__*/React.createElement("p", {
+    className: "text-sm font-medium leading-snug text-primary"
+  }, tx('We apologize for the delay with your order; PSA is working on it. Thank you for your patience.'))), completed && /*#__PURE__*/React.createElement("div", {
+    className: "mt-4 flex items-center gap-1.5"
+  }, order.partialPickup ? /*#__PURE__*/React.createElement("span", {
+    className: "h-4 w-4 text-primary"
+  }, Icon.clock) : /*#__PURE__*/React.createElement("span", {
     className: "h-4 w-4 text-success"
   }, Icon.check), /*#__PURE__*/React.createElement("span", {
-    className: "text-sm font-bold text-success"
-  }, tx('Ready for Pickup at Mongkok Store'))), imagesReady && /*#__PURE__*/React.createElement("div", {
-    className: "mt-6 flex w-full items-center justify-between gap-3",
-    "data-tour": "items"
+    className: 'text-sm font-bold ' + (order.partialPickup ? 'text-primary' : 'text-success')
+  }, completionMessage)), imagesReady && /*#__PURE__*/React.createElement("div", {
+    className: "mt-6 flex w-full items-center justify-between gap-3"
   }, /*#__PURE__*/React.createElement("span", {
     className: "whitespace-nowrap text-base font-bold text-foreground"
   }, order.itemCount, " ", tx(order.itemCount === 1 ? 'Item' : 'Items')), /*#__PURE__*/React.createElement("button", {
@@ -5054,15 +3981,8 @@ function DetailScreen({
   }, tx('View all'), " ", /*#__PURE__*/React.createElement("span", {
     className: "h-4 w-4"
   }, Icon.chevR))), /*#__PURE__*/React.createElement("div", {
-    className: imagesReady ? 'mt-3' : 'mt-6',
-    "data-tour": "items-strip"
-  }, textMode && imagesReady ? /*#__PURE__*/React.createElement(ItemTextStrip, {
-    order: order,
-    items: previewItems,
-    moreCount: moreCount,
-    showGrades: gradesReady,
-    onOpen: handleViewAll
-  }) : !imagesReady ? /*#__PURE__*/React.createElement("div", {
+    className: imagesReady ? 'mt-3' : 'mt-6'
+  }, !imagesReady ? /*#__PURE__*/React.createElement("div", {
     className: "flex items-center gap-3 rounded-lg border border-dashed border-border bg-muted/40 px-4 py-4"
   }, /*#__PURE__*/React.createElement("span", {
     className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground"
@@ -5070,10 +3990,10 @@ function DetailScreen({
     className: "h-[18px] w-[18px]"
   }, Icon.clock)), /*#__PURE__*/React.createElement("p", {
     className: "text-[13px] font-medium leading-snug text-muted-foreground"
-  }, v2 ? tx('Your item information is currently updating and uploading to this account. Once it’s done, it will appear here.') : tx('Your items are currently being reviewed and will appear here soon.'))) : /*#__PURE__*/React.createElement("div", {
+  }, tx('Your items are currently being reviewed and will appear here soon.'))) : /*#__PURE__*/React.createElement("div", {
     className: "no-scrollbar -mx-5 flex items-stretch gap-2.5 overflow-x-auto px-5 pb-1"
   }, previewItems.map((it, i) => {
-    const blurred = revealEligible && !revealed;
+    const blurred = gradesReady && !revealed;
     return /*#__PURE__*/React.createElement("button", {
       key: it.cert,
       onClick: handleViewAll,
@@ -5086,7 +4006,6 @@ function DetailScreen({
         filter: 'blur(2.5px)'
       } : null
     }) : /*#__PURE__*/React.createElement(CardImage, {
-      brand: graderOf(order) === 'CGC' ? 'CGC' : undefined,
       cert: it.cert,
       category: it.category,
       src: it.img,
@@ -5101,65 +4020,77 @@ function DetailScreen({
     className: "text-[10px] font-semibold text-muted-foreground"
   }, tx('more'))), /*#__PURE__*/React.createElement("div", {
     className: "w-1 shrink-0"
-  }))), revealEligible && imagesReady && /*#__PURE__*/React.createElement(Button, {
+  }))), gradesReady && /*#__PURE__*/React.createElement(Button, {
     variant: "dark",
     className: "mt-5 w-full",
-    "data-tour": "reveal",
     onClick: startReveal
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-5 w-5"
   }, Icon.sparkles), " ", revealed ? tx('Reveal again') : tx('Start Grade Reveal')), /*#__PURE__*/React.createElement("div", {
     className: "mt-7"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "mb-3 text-base font-bold text-foreground",
-    "data-tour": "timeline"
+    className: "mb-3 text-base font-bold text-foreground"
   }, tx('Status')), /*#__PURE__*/React.createElement(Stepper, {
     order: order
-  }))), showAuthGate && /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 z-40 flex items-end justify-center bg-black/50 p-4",
-    onClick: function () {
-      if (!bioBusy) setShowAuthGate(false);
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-[400px] rounded-2xl bg-card p-5 shadow-xl",
-    onClick: function (e) {
-      e.stopPropagation();
-    }
+  }))), showAuthGate && /*#__PURE__*/React.createElement(BottomSheet, {
+    open: showAuthGate,
+    busy: bioBusy,
+    onClose: () => setShowAuthGate(false)
   }, /*#__PURE__*/React.createElement("div", {
     className: "mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-foreground"
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-5 w-5"
   }, Icon.lock)), /*#__PURE__*/React.createElement("p", {
-    className: "mt-3 text-center text-[13px] font-medium text-muted-foreground"
-  }, tx('Enter your account password to continue.')), bioEnabled && /*#__PURE__*/React.createElement("button", {
+    className: "mt-2 text-center text-sm font-medium text-muted-foreground"
+  }, tx('Enter your account password to continue.')), showBiometricButton && /*#__PURE__*/React.createElement(Button, {
+    variant: "default",
+    className: "mt-4 h-11 w-full",
     onClick: tryBiometrics,
-    className: "mt-4 flex w-full items-center justify-center gap-2 rounded-md bg-primary py-2.5 text-sm font-bold text-primary-foreground transition active:scale-[.99]"
+    disabled: bioBusy
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-4 w-4"
-  }, Icon.fingerprint), tx('Use Face/Touch ID')), bioEnabled && bioError && /*#__PURE__*/React.createElement("div", {
-    className: "mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-red-500"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "h-3.5 w-3.5"
-  }, Icon.close), tx('Face/Touch ID didn\u2019t match. Try again.')), /*#__PURE__*/React.createElement("div", {
+  }, Icon.fingerprint), txVars('Use {{method}}', {
+    method: bioMethod
+  })), bioLastError && /*#__PURE__*/React.createElement("p", {
+    className: "mt-1 text-center text-xs font-semibold text-red-500"
+  }, bioLastError), /*#__PURE__*/React.createElement("div", {
     className: "mt-4"
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "password",
+  }, /*#__PURE__*/React.createElement(GatePasswordInput, {
     value: gatePw,
-    onChange: function (e) {
-      setGatePw(e.target.value);
+    onChange: value => {
+      setGatePw(value);
       setGatePwErr(false);
     },
     placeholder: tx('Password'),
-    className: 'h-11 w-full rounded-md border bg-background px-3 text-sm font-medium text-foreground placeholder:text-muted-foreground focus:outline-none ' + (gatePwErr ? 'border-red-400' : 'border-input')
-  }), gatePwErr && /*#__PURE__*/React.createElement("div", {
+    hasError: gatePwErr
+  }), gatePwErr && /*#__PURE__*/React.createElement("p", {
     className: "mt-1.5 text-xs font-semibold text-red-500"
-  }, tx('Incorrect password. Try again.'))), /*#__PURE__*/React.createElement("button", {
-    onClick: submitGatePw,
-    className: "mt-3 flex h-11 w-full items-center justify-center rounded-md border border-input text-sm font-bold text-foreground transition active:scale-[.99] hover:bg-accent"
-  }, tx('Continue')), /*#__PURE__*/React.createElement("p", {
-    className: "mt-4 text-center text-[12px] font-medium leading-relaxed text-muted-foreground"
-  }, bioEnabled ? tx('Biometrics are enabled for invoices. You can turn this off anytime in Account \u2192 Biometrics for Invoices.') : tx('Tip: enable Face/Touch ID for invoices in Account \u2192 Biometrics for Invoices, so you can skip typing your password.')))), bioPhase !== 'idle' && /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 z-50 flex items-center justify-center bg-black/25 backdrop-blur-sm",
+  }, tx('Incorrect password. Try again.'))), /*#__PURE__*/React.createElement(Button, {
+    variant: "default",
+    size: "lg",
+    className: "mt-2 w-full",
+    onClick: submitGatePw
+  }, tx('Continue')), /*#__PURE__*/React.createElement("div", {
+    className: "mt-6 flex flex-col gap-2"
+  }, bioEnabled && canUseBiometrics ? /*#__PURE__*/React.createElement("p", {
+    className: "text-center text-xs font-medium leading-relaxed text-muted-foreground"
+  }, tx('Biometrics are enabled for invoices. You can turn this off anytime in Account → Biometrics for Invoices.')) : !canUseBiometrics ? /*#__PURE__*/React.createElement("p", {
+    className: "text-center text-xs font-medium leading-relaxed text-muted-foreground"
+  }, txVars('{{method}} isn\'t available on this device. Continue with your password.', {
+    method: bioMethod
+  })) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
+    className: "text-center text-xs font-medium leading-relaxed text-muted-foreground"
+  }, txVars('Tip: enable {{method}} for invoices in Account → Biometrics for Invoices, so you can skip typing your password.', {
+    method: bioMethod
+  })), /*#__PURE__*/React.createElement(Button, {
+    variant: "outline",
+    className: "h-11 w-full",
+    onClick: enableBiometricsFromGate,
+    disabled: bioBusy
+  }, txVars('Enable {{method}} for invoices', {
+    method: bioMethod
+  })))), bioPhase !== 'idle' && /*#__PURE__*/React.createElement("div", {
+    className: "absolute inset-0 z-50 flex items-center justify-center rounded-t-2xl bg-black/25 backdrop-blur-sm",
     style: {
       animation: 'faceScanFade .25s ease'
     }
@@ -5169,7 +4100,7 @@ function DetailScreen({
       animation: 'faceScanPop .3s cubic-bezier(.34,1.56,.64,1)'
     }
   }, /*#__PURE__*/React.createElement("div", {
-    className: 'relative flex h-16 w-16 items-center justify-center rounded-2xl border-2 text-white ' + (bioPhase === 'success' ? 'border-success text-success' : bioPhase === 'failed' ? 'border-red-400 text-red-400' : 'border-white/70')
+    className: 'relative flex h-16 w-16 items-center justify-center rounded-2xl border-2 ' + (bioPhase === 'success' ? 'border-success text-success' : bioPhase === 'failed' ? 'border-red-400 text-red-400' : 'border-white/70 text-white')
   }, bioPhase === 'scanning' && /*#__PURE__*/React.createElement("span", {
     className: "absolute inset-0 rounded-2xl border-2 border-white/40",
     style: {
@@ -5179,39 +4110,38 @@ function DetailScreen({
     className: "h-9 w-9"
   }, bioPhase === 'success' ? Icon.check : bioPhase === 'failed' ? Icon.close : Icon.faceScan)), /*#__PURE__*/React.createElement("p", {
     className: "mt-4 text-sm font-semibold text-white"
-  }, bioPhase === 'scanning' ? tx('Scanning your face\u2026') : bioPhase === 'success' ? tx('Face recognized') : tx('Face not recognized')))), showInvoice && /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 z-40 flex items-end bg-black/60",
-    onClick: function () {
-      setShowInvoice(false);
-    }
+  }, bioPhase === 'scanning' ? tx('Scanning…') : bioPhase === 'success' ? tx('Verified') : txVars('{{method}} didn\'t match. Try again.', {
+    method: bioMethod
+  }))))), showInvoice && /*#__PURE__*/React.createElement("div", {
+    className: "absolute inset-0 z-40 flex items-end justify-center bg-black/50 p-4",
+    onClick: () => setShowInvoice(false)
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full rounded-t-[28px] bg-card px-4 pb-10 pt-2.5 shadow-xl",
-    onClick: function (e) {
-      e.stopPropagation();
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "mx-auto h-[5px] w-10 rounded-full bg-muted-foreground/40",
-    "aria-hidden": "true"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "px-4 pt-5"
+    className: "w-full max-w-[400px] rounded-2xl bg-card p-5 shadow-xl",
+    onClick: e => e.stopPropagation()
   }, /*#__PURE__*/React.createElement("h2", {
-    className: "text-[19px] font-extrabold leading-tight text-foreground"
-  }, tx(invoiceList.length === 1 ? 'Invoice' : 'Invoices')), /*#__PURE__*/React.createElement("div", {
-    className: "mt-3 text-[17px] font-bold leading-tight text-foreground"
+    className: "text-lg font-extrabold leading-tight text-foreground"
+  }, invoiceEntryTitle(invoiceList.length)), /*#__PURE__*/React.createElement("div", {
+    className: "mt-0.5 text-sm font-semibold text-foreground"
   }, tx(order.service)), /*#__PURE__*/React.createElement("div", {
-    className: "mt-2 text-[15px] font-semibold text-primary"
-  }, order.shipment || tx(order.category))), /*#__PURE__*/React.createElement("div", {
-    className: "mt-5 rounded-xl border border-border px-4"
-  }, invoiceList.map(function (iv, ix) {
-    return /*#__PURE__*/React.createElement("div", {
-      key: iv.inv,
-      className: 'flex items-center justify-between gap-3 py-3.5' + (ix ? ' border-t border-border' : '')
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "text-[15px] font-bold text-foreground"
-    }, iv.inv), /*#__PURE__*/React.createElement("span", {
-      className: "whitespace-nowrap text-[15px] font-medium text-muted-foreground"
-    }, iv.cards, " ", tx(iv.cards === 1 ? 'item' : 'items')));
-  })))), confirmSkip && /*#__PURE__*/React.createElement("div", {
+    className: "mt-0.5 text-sm font-semibold text-primary"
+  }, order.shipment || tx(order.category)), /*#__PURE__*/React.createElement("div", {
+    className: "mt-4 divide-y divide-border rounded-lg border border-border bg-card"
+  }, invoiceList.map(iv => /*#__PURE__*/React.createElement("div", {
+    key: iv.inv,
+    className: "px-4 py-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-start justify-between gap-3"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[15px] font-semibold text-foreground"
+  }, iv.inv), /*#__PURE__*/React.createElement("span", {
+    className: "whitespace-nowrap text-sm font-medium text-muted-foreground"
+  }, iv.cards, " ", tx(iv.cards === 1 ? 'item' : 'items'))), (shouldShowInvoiceRowStatus(order) || iv.pickupDate) && /*#__PURE__*/React.createElement("div", {
+    className: "mt-1.5 flex items-center justify-between gap-3"
+  }, shouldShowInvoiceRowStatus(order) && /*#__PURE__*/React.createElement("span", {
+    className: 'text-sm ' + (iv.pickedUp ? 'font-semibold text-badge-done' : 'font-medium text-foreground')
+  }, tx(iv.pickedUp ? 'Picked up' : 'Ready for pickup')), iv.pickupDate && /*#__PURE__*/React.createElement("span", {
+    className: "text-sm font-medium text-muted-foreground"
+  }, iv.pickupDate))))))), confirmSkip && /*#__PURE__*/React.createElement("div", {
     className: "absolute inset-0 z-40 flex items-end justify-center bg-black/50 p-4",
     onClick: () => setConfirmSkip(false)
   }, /*#__PURE__*/React.createElement("div", {
@@ -5238,27 +4168,6 @@ function DetailScreen({
 }
 
 /* ---------- ITEMS ---------- */
-// Card-shaped text thumbnail for BGS items list (same frame as the detail-preview tiles, no image)
-function BgsThumb({
-  it,
-  ready,
-  cls,
-  logoW
-}) {
-  return /*#__PURE__*/React.createElement("div", {
-    className: (cls || "h-[74px] w-[53px]") + " shrink-0 rounded-[7px] border border-[#D6CAA9] bg-[#E2DAC6] shadow-sm"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[5px] bg-[radial-gradient(ellipse_at_center,#FAF7F1_0%,#EFE8DA_48%,#E2DAC6_100%)] py-1.5"
-  }, /*#__PURE__*/React.createElement("img", {
-    src: "assets/bgs-logo-gold.png",
-    alt: "",
-    draggable: false,
-    style: {
-      width: logoW || 32
-    },
-    className: "pointer-events-none absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2"
-  })));
-}
 function ItemsScreen({
   order,
   goBack,
@@ -5268,7 +4177,7 @@ function ItemsScreen({
     className: "flex h-full flex-col bg-background"
   }, /*#__PURE__*/React.createElement(AppBar, {
     onBack: goBack,
-    title: order.itemCount + ' ' + tx(order.itemCount === 1 ? 'item' : 'items')
+    title: order.itemCount + ' ' + tx(order.itemCount === 1 ? 'item' : 'items2')
   }), /*#__PURE__*/React.createElement("div", {
     className: "no-scrollbar flex-1 overflow-y-auto px-5 pb-8"
   }, /*#__PURE__*/React.createElement("div", {
@@ -5279,14 +4188,10 @@ function ItemsScreen({
   }, /*#__PURE__*/React.createElement("button", {
     onClick: () => openCard(i),
     className: "flex w-full items-center gap-3.5 text-left"
-  }, graderOf(order) === 'BGS' ? /*#__PURE__*/React.createElement(BgsThumb, {
-    it: it,
-    ready: gradesReadyFor(order)
-  }) : isGraded(it) ? /*#__PURE__*/React.createElement(Slab, {
+  }, isGraded(it) ? /*#__PURE__*/React.createElement(Slab, {
     item: it,
     className: "h-[74px] w-[53px] shrink-0 shadow-sm"
   }) : /*#__PURE__*/React.createElement(CardImage, {
-    brand: graderOf(order) === 'CGC' ? 'CGC' : undefined,
     cert: it.cert,
     category: it.category,
     src: it.img,
@@ -5297,19 +4202,13 @@ function ItemsScreen({
     className: "text-xs font-medium text-muted-foreground"
   }, "#", it.cert), /*#__PURE__*/React.createElement("div", {
     className: "mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-foreground"
-  }, graderOf(order) === 'BGS' && it.setName ? it.setName + ' ' + (it.player || '') : tx(it.name)), isGraded(it) ? /*#__PURE__*/React.createElement("div", {
+  }, tx(it.name)), isGraded(it) ? /*#__PURE__*/React.createElement("div", {
     className: "mt-1 text-sm font-bold text-foreground"
   }, it.grade, " ", /*#__PURE__*/React.createElement("span", {
     className: "font-semibold text-muted-foreground"
-  }, "\xB7 ", it.sub.replace(/\s*[\d.]+$/, '')), it.pop ? /*#__PURE__*/React.createElement("span", {
+  }, "\xB7 ", it.sub.replace(/\s*\d+$/, '')), it.auto ? /*#__PURE__*/React.createElement("span", {
     className: "font-semibold text-muted-foreground"
-  }, " \xB7 ", it.pop) : null, it.auto ? /*#__PURE__*/React.createElement("span", {
-    className: "font-semibold text-muted-foreground"
-  }, " \xB7 ", it.auto) : null) : graderOf(order) === 'BGS' && it.bgs && gradesReadyFor(order) ? /*#__PURE__*/React.createElement("div", {
-    className: "mt-1 text-sm font-bold text-foreground"
-  }, 'BGS ' + it.bgs.overall, /*#__PURE__*/React.createElement("span", {
-    className: "font-semibold text-muted-foreground"
-  }, ' \xB7 ' + (BGS_LABEL[it.bgs.overall] || '') + (it.bgs.auto ? ' \xB7 AUTO ' + it.bgs.auto : ''))) : null), /*#__PURE__*/React.createElement("span", {
+  }, " \xB7 ", it.auto) : null) : null), /*#__PURE__*/React.createElement("span", {
     className: "h-4 w-4 shrink-0 text-muted-foreground"
   }, Icon.chevR)))))));
 }
@@ -5380,7 +4279,6 @@ function CardFullscreenViewer({
     className: "h-full w-full",
     radius: 0
   }) : /*#__PURE__*/React.createElement(CardImage, {
-    brand: graderOf(order) === 'CGC' ? 'CGC' : undefined,
     cert: item.cert,
     category: item.category,
     src: item.img,
@@ -5399,7 +4297,7 @@ function CardFullscreenViewer({
   }) : /*#__PURE__*/React.createElement(CardBack, {
     category: item.category
   }))) : /*#__PURE__*/React.createElement("div", {
-    className: "mx-auto w-[90%]",
+    className: "mx-auto w-[72%]",
     style: graded ? {
       aspectRatio: '0.62'
     } : null
@@ -5411,7 +4309,6 @@ function CardFullscreenViewer({
     className: "h-full w-full",
     radius: 0
   }) : /*#__PURE__*/React.createElement(CardImage, {
-    brand: graderOf(order) === 'CGC' ? 'CGC' : undefined,
     cert: item.cert,
     category: item.category,
     src: item.img,
@@ -5429,85 +4326,41 @@ function CardFullscreenViewer({
   return /*#__PURE__*/React.createElement("div", {
     className: "absolute inset-0 z-40 flex flex-col bg-background"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center justify-end px-4 pt-3"
-  }, /*#__PURE__*/React.createElement("button", {
+    className: "flex items-center px-4 pt-3"
+  }, /*#__PURE__*/React.createElement(IconBtn, {
     onClick: close,
-    "aria-label": tx('Close'),
-    className: "flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-foreground transition-colors active:bg-accent"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "h-5 w-5"
-  }, Icon.close))), /*#__PURE__*/React.createElement("div", {
-    className: "flex min-h-0 flex-1 items-center justify-center px-2 py-2"
+    "aria-label": tx('Close')
+  }, Icon.close), /*#__PURE__*/React.createElement("div", {
+    className: "min-w-0 flex-1 truncate px-2 text-center text-[15px] font-bold text-foreground"
+  }, tx(item.name))), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-1 items-center justify-center px-5 py-4"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full"
+    className: "w-full rounded-xl border border-border bg-muted/40 p-7"
   }, /*#__PURE__*/React.createElement(Stage, null))), /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-center gap-2.5 px-5 pb-2 pt-2"
+    className: "flex justify-center gap-2.5 px-5 pb-3"
   }, ['Front', 'Back', 'Both'].map((v, i) => /*#__PURE__*/React.createElement("button", {
     key: v,
     onClick: () => setView(i),
-    className: 'rounded-xl px-5 py-2 text-[14px] font-semibold transition-colors ' + (i === view ? 'bg-foreground text-background' : 'bg-secondary text-secondary-foreground')
+    className: 'rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ' + (i === view ? 'bg-foreground text-background' : 'bg-secondary text-secondary-foreground')
   }, tx(v)))), /*#__PURE__*/React.createElement("div", {
-    className: "grid grid-cols-2 gap-3 px-5 pb-6 pt-2"
+    className: "grid grid-cols-2 gap-3 border-t border-border px-5 py-4"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: () => runAction('save'),
     disabled: !!busy,
-    className: "flex flex-col items-center gap-1.5 rounded-lg py-2 text-[15px] font-medium text-foreground disabled:opacity-50"
+    className: "flex flex-col items-center gap-1.5 rounded-lg py-2 text-[13px] font-semibold text-foreground disabled:opacity-50"
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-6 w-6"
   }, Icon.download), tx('Save')), /*#__PURE__*/React.createElement("button", {
     onClick: () => runAction('share'),
     disabled: !!busy,
-    className: "flex flex-col items-center gap-1.5 rounded-lg py-2 text-[15px] font-medium text-foreground disabled:opacity-50"
+    className: "flex flex-col items-center gap-1.5 rounded-lg py-2 text-[13px] font-semibold text-foreground disabled:opacity-50"
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-6 w-6"
   }, Icon.share), tx('Share'))));
 }
 
 /* ---------- CARD DETAIL ---------- */
-function BgsItemDetail({
-  item,
-  order,
-  close
-}) {
-  const ready = gradesReadyFor(order);
-  return /*#__PURE__*/React.createElement("div", {
-    className: "flex h-full flex-col bg-background"
-  }, /*#__PURE__*/React.createElement(AppBar, {
-    onBack: close,
-    title: item.certUrl ? /*#__PURE__*/React.createElement("button", {
-      "data-tour": "cert",
-      onClick: () => window.open(item.certUrl, '_blank', 'noopener,noreferrer'),
-      className: "inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[15px] font-bold text-primary underline decoration-primary/40 decoration-1 underline-offset-[3px] transition-colors active:bg-primary/20"
-    }, '#' + item.cert, /*#__PURE__*/React.createElement("span", {
-      className: "h-3.5 w-3.5"
-    }, Icon.external)) : '#' + item.cert
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "no-scrollbar flex flex-1 flex-col overflow-y-auto px-5 pb-8 pt-4"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-1 flex-col justify-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center justify-center rounded-xl border border-border bg-muted/40 p-7"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "mx-auto aspect-[0.62] w-[72%] rounded-[12px] border border-[#D6CAA9] bg-[#E2DAC6] shadow-md"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[9px] bg-[radial-gradient(ellipse_at_center,#FAF7F1_0%,#EFE8DA_48%,#E2DAC6_100%)] py-5"
-  }, /*#__PURE__*/React.createElement("img", {
-    src: "assets/bgs-logo-gold.png",
-    alt: "",
-    draggable: false,
-    className: "pointer-events-none absolute left-1/2 top-1/2 w-[56%] max-w-none -translate-x-1/2 -translate-y-1/2"
-  })))), /*#__PURE__*/React.createElement("h1", {
-    className: "mt-5 text-center text-[17px] font-bold leading-snug text-foreground"
-  }, item.setName + ' ' + (item.player || '')), ready && item.bgs ? /*#__PURE__*/React.createElement(BgsGrades, {
-    g: item.bgs
-  }) : /*#__PURE__*/React.createElement("p", {
-    className: "mt-3 text-center text-sm font-medium text-muted-foreground"
-  }, tx('Grades will be shown once they are ready.')))));
-}
-function CardDetail(props) {
-  return graderOf(props.order) === 'BGS' ? /*#__PURE__*/React.createElement(BgsItemDetail, props) : /*#__PURE__*/React.createElement(CardDetailImg, props);
-}
-function CardDetailImg({
+function CardDetail({
   item,
   order,
   close,
@@ -5525,7 +4378,6 @@ function CardDetailImg({
     className: "h-full w-full shadow-md",
     radius: 0
   }) : /*#__PURE__*/React.createElement(CardImage, {
-    brand: graderOf(order) === 'CGC' ? 'CGC' : undefined,
     cert: item.cert,
     category: item.category,
     src: item.img,
@@ -5547,11 +4399,10 @@ function CardDetailImg({
     className: "flex h-full flex-col bg-background"
   }, /*#__PURE__*/React.createElement(AppBar, {
     onBack: close,
-    title: item.cert ? /*#__PURE__*/React.createElement("button", {
-      "data-tour": "cert",
+    title: graded && item.cert ? /*#__PURE__*/React.createElement("button", {
       onClick: () => {
         const a = document.createElement('a');
-        a.href = item.certUrl || 'https://www.psacard.com/cert/' + item.cert + '/psa';
+        a.href = 'https://www.psacard.com/cert/' + item.cert + '/psa';
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
         document.body.appendChild(a);
@@ -5564,7 +4415,7 @@ function CardDetailImg({
     }, Icon.external)) : '#' + item.cert
   }), /*#__PURE__*/React.createElement("div", {
     className: "no-scrollbar flex flex-1 flex-col overflow-y-auto px-5 pb-8 pt-4"
-  }, !gradesReadyFor(order) && graderOf(order) === 'PSA' && /*#__PURE__*/React.createElement("p", {
+  }, !gradesReadyFor(order) && /*#__PURE__*/React.createElement("p", {
     className: "mb-3 px-4 text-justify text-[13px] font-medium leading-normal text-muted-foreground"
   }, /*#__PURE__*/React.createElement("span", {
     className: "font-bold"
@@ -5574,8 +4425,7 @@ function CardDetailImg({
     type: "button",
     onClick: () => openViewer && openViewer(view),
     className: "relative flex items-center justify-center rounded-xl border border-border bg-muted/40 p-7 text-left transition-colors hover:bg-muted/60 active:scale-[.995]",
-    "aria-label": tx('View fullscreen'),
-    "data-tour": "card-zoom"
+    "aria-label": tx('View fullscreen')
   }, /*#__PURE__*/React.createElement("span", {
     className: "absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground"
   }, /*#__PURE__*/React.createElement("span", {
@@ -5601,7 +4451,6 @@ function CardDetailImg({
       } : {})
     }
   }, view === 0 ? /*#__PURE__*/React.createElement(Front, null) : /*#__PURE__*/React.createElement(Back, null))), /*#__PURE__*/React.createElement("div", {
-    "data-tour": "card-sides",
     className: "mt-4 flex justify-center gap-2.5"
   }, ['Front', 'Back', 'Both'].map((v, i) => /*#__PURE__*/React.createElement("button", {
     key: v,
@@ -5609,9 +4458,7 @@ function CardDetailImg({
     className: 'min-w-[56px] rounded-md px-3 py-1.5 text-center text-[13px] font-semibold transition-colors ' + (i === view ? 'bg-foreground text-background' : 'bg-secondary text-secondary-foreground')
   }, tx(v)))), /*#__PURE__*/React.createElement("h1", {
     className: "mt-5 text-center text-[17px] font-bold leading-snug text-foreground"
-  }, tx(item.name)), graderOf(order) === 'CGC' && !graded && !notGraded && !item.ineligible && /*#__PURE__*/React.createElement("p", {
-    className: "mt-3 text-center text-sm font-medium text-muted-foreground"
-  }, tx('Grades and images will be shown once they are ready.')), notGraded && /*#__PURE__*/React.createElement("div", {
+  }, tx(item.name)), notGraded && /*#__PURE__*/React.createElement("div", {
     className: "mt-3 rounded-lg border border-border bg-card px-3 py-4 text-center"
   }, /*#__PURE__*/React.createElement("div", {
     className: "text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
@@ -5627,15 +4474,7 @@ function CardDetailImg({
     className: "text-[28px] font-extrabold leading-none text-foreground"
   }, item.grade), /*#__PURE__*/React.createElement("div", {
     className: "text-[13px] font-semibold uppercase tracking-wide text-muted-foreground"
-  }, item.sub.replace(/\s*[\d.]+$/, ''))), item.pop && /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-1 flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-4 text-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
-  }, tx('Population')), /*#__PURE__*/React.createElement("div", {
-    className: "text-[28px] font-extrabold leading-none text-foreground"
-  }, item.pop.replace(/Pop\s*/i, '')), /*#__PURE__*/React.createElement("div", {
-    className: "text-[13px] font-semibold uppercase tracking-wide text-muted-foreground"
-  }, graderOf(order))), item.auto && /*#__PURE__*/React.createElement("div", {
+  }, item.sub.replace(/\s*\d+$/, ''))), item.auto && /*#__PURE__*/React.createElement("div", {
     className: "flex flex-1 flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-4 text-center"
   }, /*#__PURE__*/React.createElement("div", {
     className: "text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
@@ -5659,16 +4498,7 @@ function GradeReveal({
   close,
   onRevealed
 }) {
-  const [muted, setMuted] = useStateG(() => {
-    try {
-      return localStorage.getItem('hobbyx_reveal_muted') === '1';
-    } catch (e) {
-      return false;
-    }
-  });
-  const swipeRef = React.useRef(null);
-  const rvGrader = graderOf(order);
-  const graded = order.items.filter(it => isGraded(it) && (rvGrader !== 'CGC' || it.img));
+  const graded = order.items.filter(isGraded);
   const [idx, setIdx] = useStateG(0);
   const [phase, setPhase] = useStateG('rise'); // rise → ready → slice → open → emerge → reveal
   const timers = React.useRef([]);
@@ -5732,7 +4562,7 @@ function GradeReveal({
     openedRef.current = false;
     setPhase('rise');
     after(1100, () => setPhase('ready'));
-    // no auto-open: the packet only opens when the user swipes across its top
+    after(2900, () => runOpen()); // auto-open if the user doesn't tap
   };
   React.useEffect(() => {
     if (!show) return undefined;
@@ -5838,7 +4668,7 @@ function GradeReveal({
       className: "mt-4 text-[15px] font-bold text-foreground"
     }, tx('No grades to reveal yet')), /*#__PURE__*/React.createElement("div", {
       className: "mt-1 max-w-[260px] text-[13px] font-medium leading-relaxed text-muted-foreground"
-    }, rvGrader === 'CGC' ? tx('The reveal is available once this order reaches Completing and card images are ready.') : tx('Grades will appear here once this order reaches the Grades Ready stage.')), /*#__PURE__*/React.createElement(Button, {
+    }, tx('Grades will appear here once this order reaches the Grades Ready stage.')), /*#__PURE__*/React.createElement(Button, {
       variant: "outline",
       className: "mt-5",
       onClick: close
@@ -5846,7 +4676,7 @@ function GradeReveal({
   }
   const item = graded[idx];
   const last = idx >= graded.length - 1;
-  const num = (item.grade || '').replace(/(PSA|CGC|BGS)\s*/i, '').trim();
+  const num = (item.grade || '').replace(/PSA\s*/i, '').trim();
   const goNext = () => {
     clearTimers();
     setPhase('exit'); // current card floats up & fades
@@ -5861,34 +4691,12 @@ function GradeReveal({
     setIdx(0);
     close();
   };
-  const onStageTap = () => {};
-  // swipe across the top of the packet (left↔right) to tear it open
-  const onSwipeDown = e => {
-    if (phase !== 'ready' && phase !== 'rise') return;
-    e.stopPropagation();
-    swipeRef.current = {
-      x: e.clientX,
-      y: e.clientY
-    };
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch (er) {}
-  };
-  const onSwipeMove = e => {
-    const st = swipeRef.current;
-    if (!st) return;
-    if (Math.abs(e.clientX - st.x) > 70 && Math.abs(e.clientX - st.x) > Math.abs(e.clientY - st.y)) {
-      swipeRef.current = null;
-      runOpen();
-    }
-  };
-  const onSwipeUp = () => {
-    swipeRef.current = null;
+  const onStageTap = () => {
+    if (phase === 'ready') runOpen();
   };
   const HX_LOGO = typeof window !== 'undefined' && window.__resources && window.__resources.hobbyxLogo || 'assets/hobbyx-logo.png';
   return /*#__PURE__*/React.createElement("div", {
     className: "gr",
-    "data-grader": rvGrader,
     "data-phase": phase,
     ref: rootRef
   }, /*#__PURE__*/React.createElement("div", {
@@ -5910,24 +4718,10 @@ function GradeReveal({
     className: "gr-seg-fill"
   })))), /*#__PURE__*/React.createElement("div", {
     className: "gr-top-actions"
-  }, /*#__PURE__*/React.createElement("button", {
-    className: "gr-round",
-    "aria-label": tx(muted ? 'Unmute' : 'Mute'),
-    "aria-pressed": muted,
-    onClick: e => {
-      e.stopPropagation();
-      setMuted(m => {
-        try {
-          localStorage.setItem('hobbyx_reveal_muted', m ? '0' : '1');
-        } catch (er) {}
-        return !m;
-      });
-    }
-  }, /*#__PURE__*/React.createElement("span", null, muted ? Icon.volumeOff : Icon.volume)), /*#__PURE__*/React.createElement("button", {
-    className: "gr-round",
-    "aria-label": tx('Close'),
+  }, /*#__PURE__*/React.createElement(IconBtn, {
+    className: "!text-white hover:!bg-white/10",
     onClick: doClose
-  }, /*#__PURE__*/React.createElement("span", null, Icon.close)))), /*#__PURE__*/React.createElement("div", {
+  }, Icon.close))), /*#__PURE__*/React.createElement("div", {
     className: "gr-stage",
     onClick: onStageTap
   }, /*#__PURE__*/React.createElement("div", {
@@ -5992,21 +4786,12 @@ function GradeReveal({
     className: "gr-blade-edge"
   })), /*#__PURE__*/React.createElement("div", {
     className: "gr-glint"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "gr-star"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "gr-swipe",
-    onPointerDown: onSwipeDown,
-    onPointerMove: onSwipeMove,
-    onPointerUp: onSwipeUp,
-    onPointerCancel: onSwipeUp,
-    "aria-label": tx('Swipe across the light')
   })), /*#__PURE__*/React.createElement("div", {
     className: "gr-sparks",
     ref: sparkRef
   }))), /*#__PURE__*/React.createElement("div", {
     className: "gr-hint"
-  }, tx('Swipe across the light')), /*#__PURE__*/React.createElement("div", {
+  }, tx('Swipe to tear')), /*#__PURE__*/React.createElement("div", {
     className: "gr-info"
   }, item.auto ? /*#__PURE__*/React.createElement("div", {
     className: "gr-grades"
@@ -6016,11 +4801,11 @@ function GradeReveal({
     className: "gr-gradeline"
   }, /*#__PURE__*/React.createElement("span", {
     className: "gr-psa"
-  }, rvGrader), /*#__PURE__*/React.createElement("span", {
+  }, "PSA"), /*#__PURE__*/React.createElement("span", {
     className: "gr-grade"
   }, num)), /*#__PURE__*/React.createElement("div", {
     className: "gr-sub"
-  }, item.sub.replace(/\s*[\d.]+$/, ''))), /*#__PURE__*/React.createElement("div", {
+  }, item.sub.replace(/\s*\d+$/, ''))), /*#__PURE__*/React.createElement("div", {
     className: "gr-gdiv"
   }), /*#__PURE__*/React.createElement("div", {
     className: "gr-gradecol"
@@ -6036,11 +4821,11 @@ function GradeReveal({
     className: "gr-gradeline"
   }, /*#__PURE__*/React.createElement("span", {
     className: "gr-psa"
-  }, rvGrader), /*#__PURE__*/React.createElement("span", {
+  }, "PSA"), /*#__PURE__*/React.createElement("span", {
     className: "gr-grade"
   }, num)), /*#__PURE__*/React.createElement("div", {
     className: "gr-sub"
-  }, item.sub.replace(/\s*[\d.]+$/, ''))), /*#__PURE__*/React.createElement("div", {
+  }, item.sub.replace(/\s*\d+$/, ''))), /*#__PURE__*/React.createElement("div", {
     className: "gr-name"
   }, tx(item.name)), /*#__PURE__*/React.createElement("button", {
     className: "gr-cta",
@@ -6172,7 +4957,11 @@ function NotificationsScreen({
     className: "h-1.5 w-1.5 rounded-full bg-primary"
   })), /*#__PURE__*/React.createElement("div", {
     className: "mt-0.5 text-[13px] font-medium leading-snug text-muted-foreground"
-  }, tx(n.body)), /*#__PURE__*/React.createElement("div", {
+  }, tx(n.body)), n.ship && /*#__PURE__*/React.createElement("div", {
+    className: "mt-1.5 inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-[11px] font-semibold text-muted-foreground"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "h-3 w-3"
+  }, Icon.truck), n.ship), /*#__PURE__*/React.createElement("div", {
     className: "mt-1.5 text-xs font-medium text-muted-foreground/70"
   }, tx(n.time))), /*#__PURE__*/React.createElement("span", {
     className: "h-4 w-4 shrink-0 self-center text-muted-foreground"
@@ -6189,27 +4978,6 @@ function NotificationsScreen({
 }
 
 /* ---------- ACCOUNT ---------- */
-/** Bottom-anchored sheet — restored for promo QR (removed from multi-grader ui.jsx). */
-function BottomSheet({
-  open,
-  onClose,
-  children,
-  className = '',
-  busy = false
-}) {
-  if (!open) return null;
-  return /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 z-40 flex items-end bg-black/50",
-    onClick: () => {
-      if (!busy) onClose();
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: 'relative w-full rounded-t-2xl bg-card px-5 pb-8 pt-2 shadow-xl ' + className,
-    onClick: e => e.stopPropagation()
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "mx-auto mb-3 h-1 w-9 shrink-0 rounded-full bg-border"
-  }), children));
-}
 function PromoQrSheet({
   open,
   onClose,
@@ -6291,18 +5059,22 @@ function AccountScreen({
   showPromoQr = false
 }) {
   const [notif, setNotif] = useStateG(true);
-  const [bioInvoices, setBioInvoices] = useStateG(function () {
-    try {
-      return localStorage.getItem('hobbyx_bio_invoices') !== '0';
-    } catch (e) {
-      return true;
+  // Persisted so the invoice auth gate in DetailScreen can read the preference
+  // without threading it through the router.
+  const [bioInvoices, setBioInvoices] = useStateG(readBioInvoicesPref);
+  const toggleBio = v => {
+    if (!v) {
+      setBioInvoices(false);
+      writeBioInvoicesPref(false);
+      return;
     }
-  });
-  const toggleBio = function (v) {
-    setBioInvoices(v);
-    try {
-      localStorage.setItem('hobbyx_bio_invoices', v ? '1' : '0');
-    } catch (e) {}
+    const availability = getInvoiceBiometricAvailability();
+    if (!availability.canUseBiometrics) {
+      window.toast(getInvoiceBiometricUnavailableToastMessage(availability), 'primary');
+      return;
+    }
+    setBioInvoices(true);
+    writeBioInvoicesPref(true);
   };
   const [showPolicies, setShowPolicies] = useStateG(false);
   const [confirmSignOut, setConfirmSignOut] = useStateG(false);
@@ -6385,8 +5157,8 @@ function AccountScreen({
   }, /*#__PURE__*/React.createElement("div", {
     className: "mb-2 px-1 text-xs font-bold uppercase tracking-wide text-muted-foreground"
   }, tx(grp.group)), /*#__PURE__*/React.createElement("div", {
-    className: "overflow-hidden rounded-lg border border-border bg-card"
-  }, grp.items.filter(([label]) => label !== 'Promo Code' || showPromoQr).map(([label, ic], ii) => {
+    className: "rounded-lg border border-border bg-card"
+  }, grp.items.filter(([label]) => label !== 'Promo Code' || showPromoQr).map(([label, ic], ii, visibleItems) => {
     const isDelete = label === 'Delete Account';
     const danger = label === 'Sign Out';
     const isAppearance = label === 'Appearance';
@@ -6398,12 +5170,7 @@ function AccountScreen({
     const isHelp = label === 'Help Centre';
     const isPolicies = label === 'Terms & Policies';
     const isContact = label === 'Contact Us';
-    const isTour = label === 'App Walkthrough';
-    const onRow = isTour ? () => {
-      resetAppTips();
-      window.toast(tx('Tips will show again as you use the app.'), 'success');
-      goBack();
-    } : label === 'Account Info' ? openAccountInfo : isPromo ? openPromoSheet : isHelp ? () => openExt('https://hobbyxmarketplace.com/faq/', tx('Help Centre')) : isContact ? () => openExt('https://hobbyxmarketplace.com/contact-us/', tx('Contact Us')) : isPolicies ? () => setShowPolicies(v => !v) : isDelete ? openDeleteConfirm : danger ? () => setConfirmSignOut(true) : undefined;
+    const onRow = label === 'Account Info' ? openAccountInfo : isPromo ? openPromoSheet : isHelp ? () => openExt('https://hobbyxmarketplace.com/faq/', tx('Help Centre')) : isContact ? () => openExt('https://hobbyxmarketplace.com/contact-us/', tx('Contact Us')) : isPolicies ? () => setShowPolicies(v => !v) : isDelete ? openDeleteConfirm : danger ? () => setConfirmSignOut(true) : undefined;
     const rowInner = /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
       className: 'flex items-center gap-3 text-[15px] font-semibold ' + (isDelete ? 'text-red-600 dark:text-red-500' : danger ? 'text-primary' : 'text-foreground')
     }, /*#__PURE__*/React.createElement("span", {
@@ -6424,7 +5191,7 @@ function AccountScreen({
     }) : !danger && !isDelete && /*#__PURE__*/React.createElement("span", {
       className: 'h-4 w-4 text-muted-foreground transition-transform ' + (isPolicies && showPolicies ? 'rotate-90' : '')
     }, isHelp || isContact ? Icon.external : Icon.chevR)));
-    const rowCls = 'flex w-full items-center justify-between px-4 py-3.5 ' + (ii > 0 ? 'border-t border-border' : '');
+    const rowCls = 'flex w-full items-center justify-between px-4 py-3.5 ' + (ii > 0 ? 'border-t border-border ' : '') + (ii === 0 ? 'rounded-t-lg ' : '') + (ii === visibleItems.length - 1 ? 'rounded-b-lg' : '');
     if (isControl) return /*#__PURE__*/React.createElement("div", {
       key: ii,
       className: rowCls
@@ -6741,7 +5508,7 @@ function SkBlock({
   style
 }) {
   return /*#__PURE__*/React.createElement("div", {
-    className: 'animate-pulse rounded bg-muted ' + (c || ''),
+    className: 'hx-sk-block rounded ' + (c || ''),
     style: style
   });
 }
@@ -6799,36 +5566,31 @@ function SkeletonScreen({
     }, /*#__PURE__*/React.createElement("span", {
       className: "h-5 w-5"
     }, Icon.bell)), /*#__PURE__*/React.createElement(SkBlock, {
-      c: "h-10 w-10 rounded-full"
-    }))), /*#__PURE__*/React.createElement(Tabs, {
-      value: "progress",
-      onChange: () => {},
-      tabs: TABS_WITH_COUNTS
-    }), /*#__PURE__*/React.createElement("div", {
-      className: "px-5 pb-3"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "relative flex items-center"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "pointer-events-none absolute left-3 h-4 w-4 text-muted-foreground"
-    }, Icon.search), /*#__PURE__*/React.createElement("input", {
-      disabled: true,
-      placeholder: tx('Search by service name'),
-      className: "h-10 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm font-medium text-foreground placeholder:font-normal placeholder:text-muted-foreground"
+      c: "h-9 w-9 rounded-full"
+    }))),
+    // The tabs, search field and filters arrive with the data, so they load as
+    // skeletons too. Each block keeps the exact footprint of the control it
+    // stands in for — h-10 tabs track, h-10 search, h-9 filters in two equal
+    // columns — so nothing shifts when the real row replaces it.
+    /*#__PURE__*/React.createElement("div", {
+      className: "mx-5 mb-3"
+    }, /*#__PURE__*/React.createElement(SkBlock, {
+      c: "h-10 w-full rounded-lg"
     })), /*#__PURE__*/React.createElement("div", {
+      className: "px-5 pb-3"
+    }, /*#__PURE__*/React.createElement(SkBlock, {
+      c: "h-10 w-full rounded-md"
+    }), /*#__PURE__*/React.createElement("div", {
       className: "mt-2.5 flex gap-2"
-    }, /*#__PURE__*/React.createElement(FilterBtn, {
-      icon: Icon.sort,
-      label: tx(SORTS.find(s => s.key === 'newest').short),
-      active: false,
-      open: false,
-      onClick: () => {}
-    }), /*#__PURE__*/React.createElement(FilterBtn, {
-      icon: Icon.sliders,
-      label: tx('Status'),
-      active: false,
-      open: false,
-      onClick: () => {}
-    }))), /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "flex-1"
+    }, /*#__PURE__*/React.createElement(SkBlock, {
+      c: "h-9 w-full rounded-md"
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "flex-1"
+    }, /*#__PURE__*/React.createElement(SkBlock, {
+      c: "h-9 w-full rounded-md"
+    })))), /*#__PURE__*/React.createElement("div", {
       className: "no-scrollbar flex-1 space-y-2.5 overflow-y-auto px-5 pb-8"
     }, /*#__PURE__*/React.createElement(SkRow, null), /*#__PURE__*/React.createElement(SkRow, null), /*#__PURE__*/React.createElement(SkRow, null), /*#__PURE__*/React.createElement(SkRow, null)));
   }
@@ -7013,16 +5775,7 @@ Object.assign(window, {
   SkeletonScreen
 });
 
-/* ===== auth.jsx ===== */
-function _extends() {
-  return _extends = Object.assign ? Object.assign.bind() : function (n) {
-    for (var e = 1; e < arguments.length; e++) {
-      var t = arguments[e];
-      for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]);
-    }
-    return n;
-  }, _extends.apply(null, arguments);
-}
+/* ===== app2/auth.jsx ===== */
 /* HobbyX — auth screens (shadcn) */
 const {
   useState: useAuthState,
@@ -7095,11 +5848,7 @@ function Brand({
   }, /*#__PURE__*/React.createElement("img", {
     src: HX_LOGO,
     alt: "HobbyX",
-    className: className + ' w-auto dark:hidden'
-  }), /*#__PURE__*/React.createElement("img", {
-    src: SPLASH_LOGO,
-    alt: "HobbyX",
-    className: className + ' hidden w-auto dark:block'
+    className: className + ' w-auto dark:brightness-0 dark:invert'
   }));
 }
 function VolkCredit({
@@ -7223,6 +5972,7 @@ function Splash({
     className: "nm"
   }, "Volk Innovatives")));
 }
+
 const MOTION_PROMPT_KEY = 'hobbyx_motion_prompt';
 const DEMO_VERIFY_EMAIL = 'verify@gmail.com';
 const REGISTER_PENDING_EMAIL = 'pending@email.com';
@@ -7839,7 +6589,7 @@ Object.assign(window, {
   LegalPage
 });
 
-/* ===== tweaks-panel.jsx ===== */
+/* ===== app2/tweaks-panel.jsx ===== */
 // @ds-adherence-ignore -- omelette starter scaffold (raw elements/hex/px by design)
 
 /* BEGIN USAGE */
@@ -8137,7 +6887,7 @@ function TweaksPanel({
     "aria-label": "Close tweaks",
     onMouseDown: e => e.stopPropagation(),
     onClick: dismiss
-  }, "✕")), /*#__PURE__*/React.createElement("div", {
+  }, "\u2715")), /*#__PURE__*/React.createElement("div", {
     className: "twk-body"
   }, children)));
 }
@@ -8503,16 +7253,7 @@ Object.assign(window, {
   TweakButton
 });
 
-/* ===== root.jsx ===== */
-function _extends() {
-  return _extends = Object.assign ? Object.assign.bind() : function (n) {
-    for (var e = 1; e < arguments.length; e++) {
-      var t = arguments[e];
-      for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]);
-    }
-    return n;
-  }, _extends.apply(null, arguments);
-}
+/* ===== app2/root.jsx ===== */
 /* HobbyX — root: router (auth → grading), phone frame, theme */
 const {
   useState: useRootState,
@@ -8563,7 +7304,7 @@ function Toaster() {
     className: "pointer-events-none absolute inset-x-0 bottom-12 z-[70] flex flex-col items-center px-6"
   }, toast && /*#__PURE__*/React.createElement("div", {
     key: toast.id,
-    className: "hobbyx-toast pointer-events-auto max-w-full rounded-[26px] px-5 py-2.5 text-center text-[13px] font-semibold leading-snug shadow-xl",
+    className: "hobbyx-toast pointer-events-auto max-w-full rounded-full px-4 py-2.5 text-[13px] font-semibold shadow-xl",
     style: style
   }, toast.msg));
 }
@@ -8574,8 +7315,7 @@ function GradingApp({
   showPromoQr,
   empty,
   gradingOnly,
-  skeleton,
-  sample
+  skeleton
 }) {
   const [tab, setTab] = useRootState('progress');
   const [stack, setStack] = useRootState([{
@@ -8640,10 +7380,9 @@ function GradingApp({
         localStorage.removeItem('hobbyx_keep');
       } catch (e) {}
       setDeletionPending(null);
-      window.location.href = 'HobbyX Multi-Grader (Sample 1).html';
+      window.location.href = 'index.html';
     }
   }) : /*#__PURE__*/React.createElement(React.Fragment, null, top.name === 'list' && /*#__PURE__*/React.createElement(ListScreen, {
-    sample: sample,
     tab: tab,
     setTab: onTab,
     unread: unread,
@@ -8694,7 +7433,7 @@ function GradingApp({
       try {
         localStorage.removeItem('hobbyx_keep');
       } catch (e) {}
-      window.location.href = 'HobbyX Multi-Grader (Sample 1).html';
+      window.location.href = 'index.html';
     },
     onDeleteAccount: () => {},
     onDeletionScheduled: email => setDeletionPending(email)
@@ -8738,9 +7477,6 @@ function GradingApp({
     show: reveal,
     close: () => setReveal(false),
     onRevealed: () => setRevealedIds(ids => ids.includes(order.id) ? ids : [...ids, order.id])
-  }), /*#__PURE__*/React.createElement(AppTour, {
-    screen: card != null ? viewer ? 'viewer' : 'card' : top.name === 'list' && tab === 'completed' ? 'completed' : top.name,
-    paused: reveal || motionSheet || !!deletionPending
   }), /*#__PURE__*/React.createElement(MotionPermissionSheet, {
     visible: motionSheet,
     onAllow: () => {
@@ -8806,7 +7542,8 @@ function AuthFlow({
 const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
   "volkCredit": true,
   "accent": "#FF6400",
-  "radius": 11
+  "radius": 11,
+  "bioUnsupportedSim": false
 } /*EDITMODE-END*/;
 function hexToHsl(hex) {
   let r = parseInt(hex.slice(1, 3), 16) / 255,
@@ -8861,6 +7598,9 @@ function App() {
   const PW = 390,
     PH = 820;
   useRootEffect(() => {
+    window.__bioUnsupportedSim = !!t.bioUnsupportedSim;
+  }, [t.bioUnsupportedSim]);
+  useRootEffect(() => {
     try {
       localStorage.setItem('hobbyx_appearance', appearancePref);
     } catch (e) {}
@@ -8906,7 +7646,7 @@ function App() {
       padding: '14px 0'
     }
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-wrap items-center justify-center gap-2 px-4",
+    className: "flex items-center gap-2",
     style: {
       flex: '0 0 auto'
     }
@@ -8977,7 +7717,6 @@ function App() {
     showPromoQr: showPromoQr,
     empty: phase === 'empty',
     gradingOnly: phase === 'gradingonly',
-    sample: 'S1',
     skeleton: phase === 'loading'
   })), /*#__PURE__*/React.createElement(Toaster, null), /*#__PURE__*/React.createElement("div", {
     className: "pointer-events-none absolute bottom-2 left-1/2 z-50 h-[5px] w-[135px] -translate-x-1/2 rounded-full bg-foreground/30"
@@ -9004,6 +7743,12 @@ function App() {
     max: 18,
     unit: "px",
     onChange: v => setTweak('radius', v)
+  }), /*#__PURE__*/React.createElement(TweakSection, {
+    label: "Demo"
+  }), /*#__PURE__*/React.createElement(TweakToggle, {
+    label: "Simulate no biometrics",
+    value: t.bioUnsupportedSim,
+    onChange: v => setTweak('bioUnsupportedSim', v)
   })));
 }
 ReactDOM.createRoot(document.getElementById('root')).render(/*#__PURE__*/React.createElement(App, null));
