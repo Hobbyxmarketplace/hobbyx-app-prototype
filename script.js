@@ -2205,9 +2205,10 @@ const Icon = {
   }), /*#__PURE__*/React.createElement("path", {
     d: "M12 12v2c0 1.5.3 3 1 4.5"
   })),
-  qr: /*#__PURE__*/React.createElement("svg", _extends({
-    viewBox: "0 0 24 24"
-  }, sx), /*#__PURE__*/React.createElement("rect", {
+  qr: /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 24 24",
+    ...sx
+  }, /*#__PURE__*/React.createElement("rect", {
     x: "3",
     y: "3",
     width: "7",
@@ -6188,6 +6189,27 @@ function NotificationsScreen({
 }
 
 /* ---------- ACCOUNT ---------- */
+/** Bottom-anchored sheet — restored for promo QR (removed from multi-grader ui.jsx). */
+function BottomSheet({
+  open,
+  onClose,
+  children,
+  className = '',
+  busy = false
+}) {
+  if (!open) return null;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "absolute inset-0 z-40 flex items-end bg-black/50",
+    onClick: () => {
+      if (!busy) onClose();
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: 'relative w-full rounded-t-2xl bg-card px-5 pb-8 pt-2 shadow-xl ' + className,
+    onClick: e => e.stopPropagation()
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "mx-auto mb-3 h-1 w-9 shrink-0 rounded-full bg-border"
+  }), children));
+}
 function PromoQrSheet({
   open,
   onClose,
