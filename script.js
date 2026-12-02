@@ -1346,6 +1346,10 @@ const ACCOUNT = {
   initials: 'AC',
   member: 'HobbyX member since 2023',
   marketplaceListings: 2,
+  // Flip showPromoQr to false to hide the Account → Promo Code row (matches app gate).
+  showPromoQr: true,
+  showPromoHighlight: true,
+  promoExpiresAt: '2026-12-31T23:59:59Z',
   info: {
     first: 'Alex',
     last: 'Carter',
@@ -1354,7 +1358,7 @@ const ACCOUNT = {
   },
   groups: [{
     group: 'Account',
-    items: [['Account Info', 'user']]
+    items: [['Account Info', 'user'], ['Promo Code', 'qr']]
   }, {
     group: 'Preferences',
     items: [['Appearance', 'sun'], ['Language', 'globe'], ['Notifications', 'bell'], ['Biometrics for Invoices', 'fingerprint']]
@@ -1366,6 +1370,24 @@ const ACCOUNT = {
     items: [['Delete Account', 'trash']]
   }]
 };
+const PROMO_LEGAL_ENTITY_NAME = 'HOBBYX\u00A0MARKETPLACE\u00A0LIMITED';
+function formatPromoExpiryDate(isoDate) {
+  if (!isoDate) return undefined;
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  const lang = window.__lang || 'en';
+  if (String(lang).toLowerCase().startsWith('zh')) {
+    return `${parsed.getUTCMonth() + 1} 月 ${parsed.getUTCDate()} 日`;
+  }
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC'
+  });
+}
+function promoQrImageUrl(email) {
+  return 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=0&data=' + encodeURIComponent(email || '');
+}
 const PAYOUT_METHODS = ['Bank Transfer', 'PayPal', 'Store Credit', 'Cheque'];
 const EMAIL_LANGS = ['English', '繁體中文 (Traditional Chinese)'];
 
@@ -1649,6 +1671,14 @@ const ZH = {
   'Light': '淺色',
   'Dark': '深色',
   'Account Info': '帳戶資料',
+  'Promo Code': '優惠碼',
+  'Limited Time ‧ Card Grading Offer': '指定期間 ‧ 鑑卡優惠',
+  'Regular Service HK$699/card (Original HK$900)': 'Regular 服務 每張 HK$699 （原價 HK$900）',
+  'Please present this QR Code to staff when submitting in-store': '到店送評時請出示此 QR Code 予職員',
+  '*Valid for in-store submissions ｜ Valid until {{date}} ｜ Unlimited uses': '*優惠適用於門市送評 ｜ 優惠期至 {{date}} 止 ｜ 次數不限',
+  'In case of any dispute, ': '如有任何爭議，',
+  ' reserves the right of final decision.': ' 保留最終決定權。',
+  'New': '最新',
   'Addresses': '地址',
   'Payment Methods': '付款方式',
   'Help Centre': '協助中心',
@@ -2174,6 +2204,37 @@ const Icon = {
     d: "M12 8a4 4 0 0 1 4 4c0 2-.3 3.5-1 5"
   }), /*#__PURE__*/React.createElement("path", {
     d: "M12 12v2c0 1.5.3 3 1 4.5"
+  })),
+  qr: /*#__PURE__*/React.createElement("svg", _extends({
+    viewBox: "0 0 24 24"
+  }, sx), /*#__PURE__*/React.createElement("rect", {
+    x: "3",
+    y: "3",
+    width: "7",
+    height: "7",
+    rx: "1"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: "14",
+    y: "3",
+    width: "7",
+    height: "7",
+    rx: "1"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: "3",
+    y: "14",
+    width: "7",
+    height: "7",
+    rx: "1"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M14 14h3v3h-3z"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M18 14h3v3h-3z"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M14 18h3v3h-3z"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M20 18h1v1h-1z"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M18 20h3v1h-3z"
   })),
   faceScan: /*#__PURE__*/React.createElement("svg", {
     viewBox: "0 0 64 64",
@@ -6127,6 +6188,46 @@ function NotificationsScreen({
 }
 
 /* ---------- ACCOUNT ---------- */
+function PromoQrSheet({
+  open,
+  onClose,
+  email,
+  expiresAt
+}) {
+  const expiryDate = formatPromoExpiryDate(expiresAt);
+  return /*#__PURE__*/React.createElement(BottomSheet, {
+    open: open,
+    onClose: onClose,
+    className: "max-h-[85%] overflow-y-auto"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-col items-center gap-4 px-1 pt-2 text-center"
+  }, /*#__PURE__*/React.createElement("h2", {
+    className: "text-lg font-extrabold leading-tight text-foreground"
+  }, tx('Limited Time ‧ Card Grading Offer')), /*#__PURE__*/React.createElement("p", {
+    className: "text-[15px] font-bold leading-snug text-foreground"
+  }, tx('Regular Service HK$699/card (Original HK$900)')), /*#__PURE__*/React.createElement("div", {
+    className: "rounded-lg bg-background p-3"
+  }, /*#__PURE__*/React.createElement("img", {
+    src: promoQrImageUrl(email),
+    alt: tx('Promo Code'),
+    width: 200,
+    height: 200,
+    style: {
+      width: 200,
+      height: 200
+    }
+  })), /*#__PURE__*/React.createElement("p", {
+    className: "text-[13px] font-medium leading-relaxed text-muted-foreground"
+  }, tx('Please present this QR Code to staff when submitting in-store')), /*#__PURE__*/React.createElement("div", {
+    className: "w-full space-y-1.5"
+  }, expiryDate ? /*#__PURE__*/React.createElement("p", {
+    className: "text-[11px] font-medium leading-snug text-secondary-foreground"
+  }, txVars('*Valid for in-store submissions ｜ Valid until {{date}} ｜ Unlimited uses', {
+    date: expiryDate
+  })) : null, /*#__PURE__*/React.createElement("p", {
+    className: "text-[11px] font-medium leading-snug text-secondary-foreground"
+  }, tx('In case of any dispute, '), PROMO_LEGAL_ENTITY_NAME, tx(' reserves the right of final decision.')))));
+}
 function DeleteSectionLabel({
   children,
   spacious = false
@@ -6164,7 +6265,8 @@ function AccountScreen({
   onSignOut,
   openAccountInfo,
   onDeleteAccount,
-  onDeletionScheduled
+  onDeletionScheduled,
+  showPromoQr = false
 }) {
   const [notif, setNotif] = useStateG(true);
   const [bioInvoices, setBioInvoices] = useStateG(function () {
@@ -6205,8 +6307,21 @@ function AccountScreen({
   const [confirmDelete, setConfirmDelete] = useStateG(false);
   const [ackSubmissions, setAckSubmissions] = useStateG(false);
   const [ackListings, setAckListings] = useStateG(false);
+  const [showPromoSheet, setShowPromoSheet] = useStateG(false);
+  const [promoHighlight, setPromoHighlight] = useStateG(!!ACCOUNT.showPromoHighlight);
   const userEmail = ACCOUNT.info.email;
   const canDelete = ackSubmissions && ackListings;
+  const openPromoSheet = () => {
+    setShowPromoSheet(true);
+    setPromoHighlight(false);
+  };
+  React.useEffect(() => {
+    if (!showPromoQr) {
+      setShowPromoSheet(false);
+      return;
+    }
+    setPromoHighlight(!!ACCOUNT.showPromoHighlight);
+  }, [showPromoQr]);
   const resetDeleteAcks = () => {
     setAckSubmissions(false);
     setAckListings(false);
@@ -6249,13 +6364,14 @@ function AccountScreen({
     className: "mb-2 px-1 text-xs font-bold uppercase tracking-wide text-muted-foreground"
   }, tx(grp.group)), /*#__PURE__*/React.createElement("div", {
     className: "overflow-hidden rounded-lg border border-border bg-card"
-  }, grp.items.map(([label, ic], ii) => {
+  }, grp.items.filter(([label]) => label !== 'Promo Code' || showPromoQr).map(([label, ic], ii) => {
     const isDelete = label === 'Delete Account';
     const danger = label === 'Sign Out';
     const isAppearance = label === 'Appearance';
     const isLanguage = label === 'Language';
     const isNotifications = label === 'Notifications';
     const isBio = label === 'Biometrics for Invoices';
+    const isPromo = label === 'Promo Code';
     const isControl = isAppearance || isLanguage || isNotifications || isBio;
     const isHelp = label === 'Help Centre';
     const isPolicies = label === 'Terms & Policies';
@@ -6265,12 +6381,16 @@ function AccountScreen({
       resetAppTips();
       window.toast(tx('Tips will show again as you use the app.'), 'success');
       goBack();
-    } : label === 'Account Info' ? openAccountInfo : isHelp ? () => openExt('https://hobbyxmarketplace.com/faq/', tx('Help Centre')) : isContact ? () => openExt('https://hobbyxmarketplace.com/contact-us/', tx('Contact Us')) : isPolicies ? () => setShowPolicies(v => !v) : isDelete ? openDeleteConfirm : danger ? () => setConfirmSignOut(true) : undefined;
+    } : label === 'Account Info' ? openAccountInfo : isPromo ? openPromoSheet : isHelp ? () => openExt('https://hobbyxmarketplace.com/faq/', tx('Help Centre')) : isContact ? () => openExt('https://hobbyxmarketplace.com/contact-us/', tx('Contact Us')) : isPolicies ? () => setShowPolicies(v => !v) : isDelete ? openDeleteConfirm : danger ? () => setConfirmSignOut(true) : undefined;
     const rowInner = /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
       className: 'flex items-center gap-3 text-[15px] font-semibold ' + (isDelete ? 'text-red-600 dark:text-red-500' : danger ? 'text-primary' : 'text-foreground')
     }, /*#__PURE__*/React.createElement("span", {
       className: 'h-[18px] w-[18px] ' + (isDelete ? 'text-red-600 dark:text-red-500' : 'text-muted-foreground')
-    }, Icon[ic]), tx(label)), isAppearance ? /*#__PURE__*/React.createElement(AppearanceSelect, {
+    }, Icon[ic]), tx(label)), /*#__PURE__*/React.createElement("span", {
+      className: "ml-auto flex items-center gap-2"
+    }, isPromo && promoHighlight ? /*#__PURE__*/React.createElement("span", {
+      className: "rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground"
+    }, tx('New')) : null, isAppearance ? /*#__PURE__*/React.createElement(AppearanceSelect, {
       value: appearancePref,
       onChange: setAppearancePref
     }) : isLanguage ? /*#__PURE__*/React.createElement(LangToggle, null) : isNotifications ? /*#__PURE__*/React.createElement(Switch, {
@@ -6281,7 +6401,7 @@ function AccountScreen({
       onChange: toggleBio
     }) : !danger && !isDelete && /*#__PURE__*/React.createElement("span", {
       className: 'h-4 w-4 text-muted-foreground transition-transform ' + (isPolicies && showPolicies ? 'rotate-90' : '')
-    }, isHelp ? Icon.external : Icon.chevR));
+    }, isHelp || isContact ? Icon.external : Icon.chevR)));
     const rowCls = 'flex w-full items-center justify-between px-4 py-3.5 ' + (ii > 0 ? 'border-t border-border' : '');
     if (isControl) return /*#__PURE__*/React.createElement("div", {
       key: ii,
@@ -6303,7 +6423,12 @@ function AccountScreen({
     }, tx(plabel)), /*#__PURE__*/React.createElement("span", {
       className: "h-3.5 w-3.5 text-muted-foreground/70"
     }, Icon.external)))));
-  })))))), confirmSignOut && /*#__PURE__*/React.createElement("div", {
+  })))))), showPromoQr && /*#__PURE__*/React.createElement(PromoQrSheet, {
+    open: showPromoSheet,
+    onClose: () => setShowPromoSheet(false),
+    email: userEmail,
+    expiresAt: ACCOUNT.promoExpiresAt
+  }), confirmSignOut && /*#__PURE__*/React.createElement("div", {
     className: "absolute inset-0 z-40 flex items-end justify-center bg-black/50 p-4",
     onClick: () => setConfirmSignOut(false)
   }, /*#__PURE__*/React.createElement("div", {
@@ -8424,6 +8549,7 @@ function GradingApp({
   appearancePref,
   setAppearancePref,
   offline,
+  showPromoQr,
   empty,
   gradingOnly,
   skeleton,
@@ -8538,6 +8664,7 @@ function GradingApp({
     goBack: pop,
     appearancePref: appearancePref,
     setAppearancePref: setAppearancePref,
+    showPromoQr: showPromoQr,
     openAccountInfo: () => push({
       name: 'accountinfo'
     }),
@@ -8705,6 +8832,7 @@ function App() {
   const [phase, setPhase] = useRootState('auth'); // auth | app
   const [booting, setBooting] = useRootState(true); // full-screen splash overlay (covers status bar)
   const [simOffline, setSimOffline] = useRootState(false);
+  const [showPromoQr, setShowPromoQr] = useRootState(ACCOUNT.showPromoQr === true);
   const [guideRun, setGuideRun] = useRootState(0); // bumps to restart the app at the order list with all tips reset
   const showGuide = () => {
     resetAppTips();
@@ -8787,6 +8915,12 @@ function App() {
   }, /*#__PURE__*/React.createElement("span", {
     className: "h-4 w-4"
   }, Icon.wifiOff), offline ? 'Offline' : 'Online'), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setShowPromoQr(v => !v),
+    title: "Simulate promo enabled (showPromoQr)",
+    className: 'inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold shadow-md ring-1 ring-black/5 transition-colors ' + (showPromoQr ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-500')
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "h-4 w-4"
+  }, Icon.qr), showPromoQr ? 'Promo On' : 'Promo Off'), /*#__PURE__*/React.createElement("button", {
     onClick: showGuide,
     title: "Restart the app tour from the order list",
     className: "inline-flex items-center gap-1.5 rounded-full bg-[#FF6400] px-3.5 py-2 text-sm font-bold text-white shadow-md ring-1 ring-black/5 transition-transform active:scale-95"
@@ -8829,6 +8963,7 @@ function App() {
     appearancePref: appearancePref,
     setAppearancePref: setAppearancePref,
     offline: offline,
+    showPromoQr: showPromoQr,
     empty: phase === 'empty',
     gradingOnly: phase === 'gradingonly',
     sample: 'S1',
